@@ -4,15 +4,15 @@ const fs = require("fs");
 const { existsSync, mkdirSync, rmSync } = require("fs");
 const path = require("path");
 const chalk = require("chalk").default;
-const syntax_error = require("syntax-error");
+const syntaxError = require("syntax-error");
 const { parsePhoneNumber } = require("awesome-phonenumber");
 const readline = require("readline");
 const qrcode = require("qrcode");
 const { smsg } = require("./utils/myfunc.js");
 const { compileAll } = require("./utils/compile.js");
-const baileys = require("@whiskeysockets/baileys").default;
+const makeWASocket = require("@whiskeysockets/baileys").default;
 const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers, jidDecode, jidNormalizedUser, makeCacheableSignalKeyStore, delay } = require("@whiskeysockets/baileys");
-const node_cache = require("node-cache");
+const NodeCache = require("node-cache");
 const pino = require("pino");
 const config = require("./config.js");
 const lightweightStore = require("./utils/lightweight_store.js");
@@ -38,8 +38,8 @@ setInterval(() => {
     process.exit(1);
   }
 }, 30000);
-const text = config.pairingNumber || config.ownerNumber || "263719647303";
-const options = {
+const fallbackNumber = config.pairingNumber || config.ownerNumber || "263719647303";
+const defaultDataFiles = {
   "owner.json": [],
   "banned.json": [],
   "premium.json": [],
@@ -96,68 +96,68 @@ const options = {
 fs.mkdirSync("./data", {
   recursive: true,
 });
-for (const [item, item2] of Object.entries(options)) {
-  const text2 = "./data/" + item;
-  if (!fs.existsSync(text2)) {
-    fs.writeFileSync(text2, JSON.stringify(item2, null, 2));
+for (const [fileName, defaultContent] of Object.entries(defaultDataFiles)) {
+  const filePath = "./data/" + fileName;
+  if (!fs.existsSync(filePath)) {
+    fs.writeFileSync(filePath, JSON.stringify(defaultContent, null, 2));
   }
 }
-let items = [];
+let ownerNumbers = [];
 try {
-  items = JSON.parse(fs.readFileSync("./data/owner.json", "utf-8"));
+  ownerNumbers = JSON.parse(fs.readFileSync("./data/owner.json", "utf-8"));
 } catch {
-  items = [];
+  ownerNumbers = [];
 }
 global.botname = config.botName || "SUBZERO-MD";
 global.themeemoji = "•";
-const flag = !process.argv.includes("--qr-code");
-const includesResult = process.argv.includes("--mobile");
-let value = null;
-let flag2 = false;
+const usePairingCode = !process.argv.includes("--qr-code");
+const isMobileApi = process.argv.includes("--mobile");
+let rl = null;
+let rlClosed = false;
 if (process.stdin.isTTY && !config.pairingNumber) {
-  const options2 = {
+  const rlOptions = {
     input: process.stdin,
     output: process.stdout,
   };
-  value = readline.createInterface(options2);
-  value.on("close", () => {
-    flag2 = true;
+  rl = readline.createInterface(rlOptions);
+  rl.on("close", () => {
+    rlClosed = true;
   });
 }
-const callback = (arg) => {
-  if (value && !flag2) {
-    return new Promise((resolve) => value.question(arg, resolve));
+const askForPhoneNumber = (prompt) => {
+  if (rl && !rlClosed) {
+    return new Promise((resolve) => rl.question(prompt, resolve));
   } else {
-    return Promise.resolve(config.ownerNumber || text);
+    return Promise.resolve(config.ownerNumber || fallbackNumber);
   }
 };
 process.on("exit", () => {
-  if (value && !flag2) {
-    value.close();
+  if (rl && !rlClosed) {
+    rl.close();
   }
 });
 process.on("SIGINT", () => {
-  if (value && !flag2) {
-    value.close();
+  if (rl && !rlClosed) {
+    rl.close();
   }
   process.exit(0);
 });
-function fileHelper() {
-  const joinedPath = path.join(__dirname, "session");
-  if (!existsSync(joinedPath)) {
-    mkdirSync(joinedPath, {
+function ensureSessionDir() {
+  const sessionDir = path.join(__dirname, "session");
+  if (!existsSync(sessionDir)) {
+    mkdirSync(sessionDir, {
       recursive: true,
     });
   }
-  return joinedPath;
+  return sessionDir;
 }
-function fileHelper2() {
+function validateSession() {
   try {
-    const joinedPath = path.join(__dirname, "session", "creds.json");
-    if (!existsSync(joinedPath)) {
+    const credsPath = path.join(__dirname, "session", "creds.json");
+    if (!existsSync(credsPath)) {
       return false;
     }
-    const fileContents = fs.readFileSync(joinedPath, "utf8");
+    const fileContents = fs.readFileSync(credsPath, "utf8");
     if (!fileContents || fileContents.trim().length === 0) {
       printLog("warning", "creds.json exists but is empty");
       return false;
@@ -204,9 +204,9 @@ async function resolveWaWebVersion() {
 
   // 1) Baileys' own live resolver (present in newer builds)
   try {
-    const mod = require("@whiskeysockets/baileys");
-    if (typeof mod.fetchLatestWaWebVersion === "function") {
-      const result = await mod.fetchLatestWaWebVersion();
+    const baileysModule = require("@whiskeysockets/baileys");
+    if (typeof baileysModule.fetchLatestWaWebVersion === "function") {
+      const result = await baileysModule.fetchLatestWaWebVersion();
       if (result?.version && result.isLatest !== false) {
         cachedWaWebVersion = result.version;
         cachedWaWebVersionAt = now;
@@ -253,23 +253,23 @@ const DISCONNECT_REASONS = {
   515: "restartRequired (needs a restart)",
 };
 
-async function fn() {
-  fileHelper();
+async function prepareSession() {
+  ensureSessionDir();
   const sessionId = config.sessionId;
   if (!sessionId) {
-    if (fileHelper2()) {
+    if (validateSession()) {
       printLog("success", "Existing session found. Using saved credentials");
       return true;
     }
     return false;
   }
-  if (fileHelper2()) {
+  if (validateSession()) {
     return true;
   }
   try {
     await session(sessionId);
     await delay(2000);
-    if (fileHelper2()) {
+    if (validateSession()) {
       printLog("success", "Session file verified and valid");
       await delay(1000);
       return true;
@@ -285,24 +285,24 @@ async function fn() {
 server.listen(PORT, () => {
   printLog("success", "Server listening on port " + PORT);
 });
-async function sendHelper() {
+async function connectSocket() {
   try {
-    const version = await resolveWaWebVersion();
-    if (Array.isArray(version)) {
-      printLog("connection", "WA Web version: " + version.join("."));
+    const waVersion = await resolveWaWebVersion();
+    if (Array.isArray(waVersion)) {
+      printLog("connection", "WA Web version: " + waVersion.join("."));
     }
-    fileHelper();
+    ensureSessionDir();
     await delay(1000);
     const { state, saveCreds } = await useMultiFileAuthState("./session");
-    const callback2 = async () => {
-      fileHelper();
+    const onCredsUpdate = async () => {
+      ensureSessionDir();
       await saveCreds();
     };
-    const node_cache2 = new node_cache();
-    const getSettingResult = await lightweightStore.getSetting("global", "stealthMode");
-    const enabled = getSettingResult && getSettingResult.enabled;
-    const baileysResult = baileys({
-      version,
+    const msgRetryCache = new NodeCache();
+    const stealthSetting = await lightweightStore.getSetting("global", "stealthMode");
+    const stealthEnabled = stealthSetting && stealthSetting.enabled;
+    const sock = makeWASocket({
+      waVersion,
       logger: pino({
         level: "silent",
       }),
@@ -318,97 +318,97 @@ async function sendHelper() {
           }),
         ),
       },
-      markOnlineOnConnect: !enabled,
+      markOnlineOnConnect: !stealthEnabled,
       generateHighQualityLinkPreview: true,
       syncFullHistory: false,
-      getMessage: async (arg) => {
-        const jid = jidNormalizedUser(arg.remoteJid);
-        const loadMessageResult = await lightweightStore.loadMessage(jid, arg.id);
+      getMessage: async (key) => {
+        const jid = jidNormalizedUser(key.remoteJid);
+        const loadMessageResult = await lightweightStore.loadMessage(jid, key.id);
         return loadMessageResult?.message || "";
       },
-      msgRetryCounterCache: node_cache2,
+      msgRetryCounterCache: msgRetryCache,
       defaultQueryTimeoutMs: 60000,
       connectTimeoutMs: 60000,
       keepAliveIntervalMs: 10000,
     });
-    baileysResult.store = lightweightStore;
-    const sendPresenceUpdate = baileysResult.sendPresenceUpdate;
-    const readMessages = baileysResult.readMessages;
-    const sendReceipt = baileysResult.sendReceipt;
-    baileysResult.sendPresenceUpdate = async function (...arg) {
-      const getSettingResult2 = await lightweightStore.getSetting("global", "stealthMode");
-      if (getSettingResult2 && getSettingResult2.enabled) {
+    sock.store = lightweightStore;
+    const originalSendPresenceUpdate = sock.sendPresenceUpdate;
+    const originalReadMessages = sock.readMessages;
+    const originalSendReceipt = sock.sendReceipt;
+    sock.sendPresenceUpdate = async function (...args) {
+      const stealthSetting = await lightweightStore.getSetting("global", "stealthMode");
+      if (stealthSetting && stealthSetting.enabled) {
         printLog("info", "👻 Blocked presence update (stealth mode)");
         return;
       }
-      return sendPresenceUpdate.apply(this, arg);
+      return originalSendPresenceUpdate.apply(this, args);
     };
-    baileysResult.readMessages = async function (...arg) {
-      const getSettingResult2 = await lightweightStore.getSetting("global", "stealthMode");
-      if (getSettingResult2 && getSettingResult2.enabled) {
+    sock.readMessages = async function (...args) {
+      const stealthSetting = await lightweightStore.getSetting("global", "stealthMode");
+      if (stealthSetting && stealthSetting.enabled) {
         return;
       }
-      return readMessages.apply(this, arg);
+      return originalReadMessages.apply(this, args);
     };
-    if (sendReceipt) {
-      baileysResult.sendReceipt = async function (...arg) {
-        const getSettingResult2 = await lightweightStore.getSetting("global", "stealthMode");
-        if (getSettingResult2 && getSettingResult2.enabled) {
+    if (originalSendReceipt) {
+      sock.sendReceipt = async function (...args) {
+        const stealthSetting = await lightweightStore.getSetting("global", "stealthMode");
+        if (stealthSetting && stealthSetting.enabled) {
           return;
         }
-        return sendReceipt.apply(this, arg);
+        return originalSendReceipt.apply(this, args);
       };
     }
-    const query = baileysResult.query;
-    baileysResult.query = async function (arg, ...args) {
-      const getSettingResult2 = await lightweightStore.getSetting("global", "stealthMode");
-      if (getSettingResult2 && getSettingResult2.enabled) {
-        if (arg && arg.tag === "receipt") {
+    const originalQuery = sock.query;
+    sock.query = async function (iq, ...args) {
+      const stealthSetting = await lightweightStore.getSetting("global", "stealthMode");
+      if (stealthSetting && stealthSetting.enabled) {
+        if (iq && iq.tag === "receipt") {
           return;
         }
-        if (arg && arg.attrs && (arg.attrs.type === "read" || arg.attrs.type === "read-self")) {
+        if (iq && iq.attrs && (iq.attrs.type === "read" || iq.attrs.type === "read-self")) {
           return;
         }
       }
-      return query.apply(this, [arg, ...args]);
+      return originalQuery.apply(this, [iq, ...args]);
     };
-    baileysResult.isGhostMode = async () => {
-      const getSettingResult2 = await lightweightStore.getSetting("global", "stealthMode");
-      return getSettingResult2 && getSettingResult2.enabled;
+    sock.isGhostMode = async () => {
+      const stealthSetting = await lightweightStore.getSetting("global", "stealthMode");
+      return stealthSetting && stealthSetting.enabled;
     };
-    baileysResult.ev.on("creds.update", callback2);
-    lightweightStore.bind(baileysResult.ev);
-    baileysResult.ev.on("messages.upsert", async (ev) => {
+    sock.ev.on("creds.update", onCredsUpdate);
+    lightweightStore.bind(sock.ev);
+    sock.ev.on("messages.upsert", async (event) => {
       try {
-        const value2 = ev.messages[0];
-        if (!value2.message) {
+        const message = event.messages[0];
+        if (!message.message) {
           return;
         }
-        value2.message =
-          Object.keys(value2.message)[0] === "ephemeralMessage"
-            ? value2.message.ephemeralMessage.message
-            : value2.message;
-        if (value2.key && value2.key.remoteJid === "status@broadcast") {
-          await handleStatus(baileysResult, ev);
+        message.message =
+          Object.keys(message.message)[0] === "ephemeralMessage"
+            ? message.message.ephemeralMessage.message
+            : message.message;
+        if (message.key && message.key.remoteJid === "status@broadcast") {
+          await handleStatus(sock, event);
           return;
         }
-        if (!baileysResult.public && !value2.key.fromMe && ev.type === "notify") {
-          const value3 = value2.key?.remoteJid?.endsWith("@g.us");
-          if (!value3) {
+        if (!sock.public && !message.key.fromMe && event.type === "notify") {
+          const isGroup = message.key?.remoteJid?.endsWith("@g.us");
+          if (!isGroup) {
             return;
           }
         }
-        if (value2.key.id.startsWith("BAE5") && value2.key.id.length === 16) {
+        if (message.key.id.startsWith("BAE5") && message.key.id.length === 16) {
           return;
         }
-        if (baileysResult?.msgRetryCounterCache) {
-          baileysResult.msgRetryCounterCache.clear();
+        if (sock?.msgRetryCounterCache) {
+          sock.msgRetryCounterCache.clear();
         }
         try {
-          await handleMessages(baileysResult, ev);
+          await handleMessages(sock, event);
         } catch (err) {
           printLog("error", "Error in handleMessages: " + err.message);
-          if (value2.key && value2.key.remoteJid) {
+          if (message.key && message.key.remoteJid) {
             const content = {
               text: "❌ An error occurred while processing your message.",
               contextInfo: {},
@@ -420,83 +420,83 @@ async function sendHelper() {
               "120363404082008434@newsletter";
             content.contextInfo.forwardedNewsletterMessageInfo.newsletterName = "𝐒𝐔𝐁𝐙𝐄𝐑𝐎 𝐌𝐃 𝐕7";
             content.contextInfo.forwardedNewsletterMessageInfo.serverMessageId = -1;
-            await baileysResult.sendMessage(value2.key.remoteJid, content).catch(console.error);
+            await sock.sendMessage(message.key.remoteJid, content).catch(console.error);
           }
         }
       } catch (err) {
         printLog("error", "Error in messages.upsert: " + err.message);
       }
     });
-    baileysResult.decodeJid = (arg) => {
-      if (!arg) {
-        return arg;
+    sock.decodeJid = (jid) => {
+      if (!jid) {
+        return jid;
       }
-      if (/:\d+@/gi.test(arg)) {
-        const options2 = jidDecode(arg) || {};
-        return (options2.user && options2.server && options2.user + "@" + options2.server) || arg;
+      if (/:\d+@/gi.test(jid)) {
+        const decoded = jidDecode(jid) || {};
+        return (decoded.user && decoded.server && decoded.user + "@" + decoded.server) || jid;
       } else {
-        return arg;
+        return jid;
       }
     };
-    baileysResult.ev.on("contacts.update", (eventHandler) => {
-      for (const value2 of eventHandler) {
-        const jid = baileysResult.decodeJid(value2.id);
+    sock.ev.on("contacts.update", (event) => {
+      for (const contact of event) {
+        const jid = sock.decodeJid(contact.id);
         if (lightweightStore && lightweightStore.contacts) {
           lightweightStore.contacts[jid] = {
             id: jid,
-            name: value2.notify,
+            name: contact.notify,
           };
         }
       }
     });
-    baileysResult.getName = (replace, arg = false) => {
-      const jid = baileysResult.decodeJid(replace);
-      arg = baileysResult.withoutContact || arg;
-      let value2;
+    sock.getName = (inputJid, withoutContact = false) => {
+      const jid = sock.decodeJid(inputJid);
+      withoutContact = sock.withoutContact || withoutContact;
+      let contact;
       if (jid.endsWith("@g.us")) {
         return new Promise(async (resolve) => {
-          value2 = lightweightStore.contacts[jid] || {};
-          if (!value2.name && !value2.subject) {
-            value2 = baileysResult.groupMetadata(jid) || {};
+          contact = lightweightStore.contacts[jid] || {};
+          if (!contact.name && !contact.subject) {
+            contact = sock.groupMetadata(jid) || {};
           }
           resolve(
-            value2.name ||
-              value2.subject ||
+            contact.name ||
+              contact.subject ||
               parsePhoneNumber("+" + jid.replace("@s.whatsapp.net", "")).number?.international,
           );
         });
       } else {
-        value2 =
+        contact =
           jid === "0@s.whatsapp.net"
             ? {
                 id: jid,
                 name: "WhatsApp",
               }
-            : jid === baileysResult.decodeJid(baileysResult.user.id)
-              ? baileysResult.user
+            : jid === sock.decodeJid(sock.user.id)
+              ? sock.user
               : lightweightStore.contacts[jid] || {};
       }
       return (
-        (arg ? "" : value2.name) ||
-        value2.subject ||
-        value2.verifiedName ||
-        parsePhoneNumber("+" + replace.replace("@s.whatsapp.net", "")).number?.international
+        (withoutContact ? "" : contact.name) ||
+        contact.subject ||
+        contact.verifiedName ||
+        parsePhoneNumber("+" + inputJid.replace("@s.whatsapp.net", "")).number?.international
       );
     };
-    baileysResult.public = true;
-    baileysResult.serializeM = (arg) => smsg(baileysResult, arg, lightweightStore);
-    const flag3 = state.creds?.registered === true;
-    if (flag && !flag3) {
-      if (includesResult) {
+    sock.public = true;
+    sock.serializeM = (msg) => smsg(sock, msg, lightweightStore);
+    const isRegistered = state.creds?.registered === true;
+    if (usePairingCode && !isRegistered) {
+      if (isMobileApi) {
         throw new Error("Cannot use pairing code with mobile api");
       }
-      let replace;
+      let phoneNumber;
       if (config.pairingNumber) {
-        replace = config.pairingNumber;
+        phoneNumber = config.pairingNumber;
       } else if (process.env.PAIRING_NUMBER) {
-        replace = process.env.PAIRING_NUMBER;
-      } else if (value && !flag2) {
-        replace = await callback(
+        phoneNumber = process.env.PAIRING_NUMBER;
+      } else if (rl && !rlClosed) {
+        phoneNumber = await askForPhoneNumber(
           chalk.bgBlack(
             chalk.greenBright(
               "Please type your WhatsApp number 😍\nFormat: 923001234567 (without + or spaces) : ",
@@ -504,21 +504,21 @@ async function sendHelper() {
           ),
         );
       } else {
-        replace = text;
-        printLog("info", "Using default phone number: " + replace);
+        phoneNumber = fallbackNumber;
+        printLog("info", "Using default phone number: " + phoneNumber);
       }
-      replace = replace.replace(/[^0-9]/g, "");
-      const parsePhoneNumberResult = parsePhoneNumber("+" + replace);
-      if (!parsePhoneNumberResult.valid) {
+      phoneNumber = phoneNumber.replace(/[^0-9]/g, "");
+      const parsedNumber = parsePhoneNumber("+" + phoneNumber);
+      if (!parsedNumber.valid) {
         printLog("error", "Invalid phone number format");
-        if (value && !flag2) {
-          value.close();
+        if (rl && !rlClosed) {
+          rl.close();
         }
         process.exit(1);
       }
-      const callback3 = async (arg, arg2 = 1) => {
+      const generatePairingCode = async (number, attempt = 1) => {
         try {
-          let requestPairingCodeResult = await baileysResult.requestPairingCode(arg);
+          let requestPairingCodeResult = await sock.requestPairingCode(number);
           requestPairingCodeResult =
             requestPairingCodeResult?.match(/.{1,4}/g)?.join("-") || requestPairingCodeResult;
           console.log(
@@ -526,12 +526,12 @@ async function sendHelper() {
             chalk.black(chalk.white(requestPairingCodeResult)),
           );
           printLog("success", "Pairing code generated: " + requestPairingCodeResult);
-          if (value && !flag2) {
-            value.close();
-            value = null;
+          if (rl && !rlClosed) {
+            rl.close();
+            rl = null;
           }
         } catch (err) {
-          if (arg2 < 3) {
+          if (attempt < 3) {
             try {
               rmSync("./session", {
                 recursive: true,
@@ -539,29 +539,29 @@ async function sendHelper() {
               });
             } catch (err2) {}
             await delay(3000);
-            sendHelper();
+            connectSocket();
           } else {
             printLog("error", "All 3 pairing attempts failed. Please restart manually.");
           }
         }
       };
-      setTimeout(() => callback3(replace), 3000);
-    } else if (flag3) {
-      if (value && !flag2) {
-        value.close();
-        value = null;
+      setTimeout(() => generatePairingCode(phoneNumber), 3000);
+    } else if (isRegistered) {
+      if (rl && !rlClosed) {
+        rl.close();
+        rl = null;
       }
     } else {
       printLog("warning", "Waiting for connection to establish...");
-      if (value && !flag2) {
-        value.close();
-        value = null;
+      if (rl && !rlClosed) {
+        rl.close();
+        rl = null;
       }
     }
-    baileysResult.ev.on("connection.update", async (eventHandler) => {
-      const { connection, lastDisconnect, qr } = eventHandler;
+    sock.ev.on("connection.update", async (event) => {
+      const { connection, lastDisconnect, qr } = event;
       if (qr) {
-        if (!flag) {
+        if (!usePairingCode) {
           try {
             console.log(
               await qrcode.toString(qr, {
@@ -578,29 +578,29 @@ async function sendHelper() {
         consecutiveCloses = 0;
         printLog("success", "SubZero Bot connected successfully!");
         try {
-          const value2 = require("./command/setbio.js");
-          const startAutoBio = value2.startAutoBio || value2.default?.startAutoBio;
+          const setbioModule = require("./command/setbio.js");
+          const startAutoBio = setbioModule.startAutoBio || setbioModule.default?.startAutoBio;
           if (typeof startAutoBio === "function") {
             startAutoBio(connection);
           }
         } catch (err) {
           printLog("error", "Failed to start auto bio: " + err.message);
         }
-        const getSettingResult2 = await lightweightStore.getSetting("global", "stealthMode");
-        if (getSettingResult2 && getSettingResult2.enabled) {
+        const stealthSetting = await lightweightStore.getSetting("global", "stealthMode");
+        if (stealthSetting && stealthSetting.enabled) {
           printLog("info", "👻 STEALTH MODE ACTIVE");
         }
         printLog(
           "success",
           "Connected to => " +
-            (baileysResult.user?.id || "unknown") +
-            (baileysResult.user?.name ? " (" + baileysResult.user.name + ")" : ""),
+            (sock.user?.id || "unknown") +
+            (sock.user?.name ? " (" + sock.user.name + ")" : ""),
         );
         try {
-          const text2 = (baileysResult.user?.id || "").split(":")[0] + "@s.whatsapp.net";
-          const value2 =
-            getSettingResult2 && getSettingResult2.enabled ? "STEALTH 👻" : "Active & Online ✅";
-          const value3 =
+          const ownJid = (sock.user?.id || "").split(":")[0] + "@s.whatsapp.net";
+          const botStatus =
+            stealthSetting && stealthSetting.enabled ? "STEALTH 👻" : "Active & Online ✅";
+          const platform =
             process.env.REPL_ID || process.env.REPLIT_SLUG
               ? "Replit"
               : process.env.HEROKU_APP_NAME
@@ -612,107 +612,107 @@ async function sendHelper() {
                     : process.env.RENDER_SERVICE_ID
                       ? "Render"
                       : "VPS / Local";
-          const size = commandHandler.commands.size;
-          const text3 = items[0] || config.ownerNumber || "Not Set";
-          const joined = config.prefixes.join("  ");
-          const text4 = config.commandMode || "public";
-          const text5 = config.botOwner || "Not Set";
-          const text6 = config.botName || "SUBZERO-MD";
-          const text7 = config.version || "7.0.0";
-          const text8 = config.prefixes[0] || ".";
-          const text9 = process.env.DATABASE_URL || "";
-          let value4;
-          if (!text9) {
-            value4 = "Local JSON (no DB)";
-          } else if (text9.startsWith("mongodb")) {
-            value4 = "MongoDB ✅";
-          } else if (text9.startsWith("postgres") || text9.startsWith("postgresql")) {
-            value4 = "PostgreSQL ✅";
-          } else if (text9.startsWith("mysql") || text9.startsWith("mysql2")) {
-            value4 = "MySQL ✅";
+          const commandCount = commandHandler.commands.size;
+          const ownerDisplay = ownerNumbers[0] || config.ownerNumber || "Not Set";
+          const prefixList = config.prefixes.join("  ");
+          const mode = config.commandMode || "public";
+          const ownerName = config.botOwner || "Not Set";
+          const botName = config.botName || "SUBZERO-MD";
+          const version = config.version || "7.0.0";
+          const prefix = config.prefixes[0] || ".";
+          const dbUrl = process.env.DATABASE_URL || "";
+          let dbLabel;
+          if (!dbUrl) {
+            dbLabel = "Local JSON (no DB)";
+          } else if (dbUrl.startsWith("mongodb")) {
+            dbLabel = "MongoDB ✅";
+          } else if (dbUrl.startsWith("postgres") || dbUrl.startsWith("postgresql")) {
+            dbLabel = "PostgreSQL ✅";
+          } else if (dbUrl.startsWith("mysql") || dbUrl.startsWith("mysql2")) {
+            dbLabel = "MySQL ✅";
           } else {
-            value4 = "Custom DB ✅";
+            dbLabel = "Custom DB ✅";
           }
-          const text10 = config.repoLink || "https://github.com/mrfrankofcc/SUBZERO-MD";
-          const text11 =
+          const repoLink = config.repoLink || "https://github.com/mrfrankofcc/SUBZERO-MD";
+          const banner =
             "╭──⌈ ```" +
-            text6 +
+            botName +
             " CONNECTED!``` 🔗 ⌋\n┃\n┃ ◆ *Bot Name     :* " +
-            text6 +
+            botName +
             "\n┃ ◆ *Owner Name   :* " +
-            text5 +
+            ownerName +
             "\n┃ ◆ *Owner Number :* " +
-            text3 +
+            ownerDisplay +
             "\n┃ ◆ *Version      :* v" +
-            text7 +
+            version +
             "\n┃ ◆ *Prefix       :* [ " +
-            joined +
+            prefixList +
             " ]\n┃ ◆ *Mode         :* " +
-            text4.toUpperCase() +
+            mode.toUpperCase() +
             "\n┃ ◆ *Platform     :* " +
-            value3 +
+            platform +
             "\n┃ ◆ *Status       :* " +
-            value2 +
+            botStatus +
             "\n┃ ◆ *Database     :* " +
-            value4 +
+            dbLabel +
             "\n┃ ◆ *Commands     :* " +
-            size +
+            commandCount +
             " loaded\n┃ ◆ *Connected At :* " +
             new Date().toLocaleString() +
             "\n╰────────────────────────\n\n╭─⊷ *⚡ QUICK COMMANDS*\n│  • `" +
-            text8 +
+            prefix +
             "menu`      → View all commands\n│  • `" +
-            text8 +
+            prefix +
             "setprefix` → Change bot prefix\n│  • `" +
-            text8 +
+            prefix +
             "ping`      → Check bot speed\n│  • `" +
-            text8 +
+            prefix +
             "mode`      → Set bot mode\n╰─⊷\n\n╭─⊷ *🌐 SUPPORT*\n│  • " +
-            text10 +
+            repoLink +
             "\n╰─⊷\n\n> 𝘾𝙍𝙀𝘼𝙏𝙀𝘿 𝘽𝙔 𝙈𝙍 𝙁𝙍𝘼𝙉𝙆 𝙊𝙁𝘾";
-          const joinedPath = path.join(__dirname, "assets", "thumb.png");
-          if (fs.existsSync(joinedPath)) {
-            const options2 = {
+          const thumbPath = path.join(__dirname, "assets", "thumb.png");
+          if (fs.existsSync(thumbPath)) {
+            const newsletterInfo = {
               newsletterJid: "120363404082008434@newsletter",
               newsletterName: "𝐒𝐔𝐁𝐙𝐄𝐑𝐎 𝐌𝐃 𝐕7",
               serverMessageId: -1,
             };
-            const options3 = {
+            const forwardContext = {
               forwardingScore: 1,
               isForwarded: true,
-              forwardedNewsletterMessageInfo: options2,
+              forwardedNewsletterMessageInfo: newsletterInfo,
             };
-            await baileysResult.sendMessage(text2, {
-              image: fs.readFileSync(joinedPath),
-              caption: text11,
-              contextInfo: options3,
+            await sock.sendMessage(ownJid, {
+              image: fs.readFileSync(thumbPath),
+              caption: banner,
+              contextInfo: forwardContext,
             });
           } else {
-            const options2 = {
+            const newsletterInfo = {
               newsletterJid: "120363404082008434@newsletter",
               newsletterName: "𝐒𝐔𝐁𝐙𝐄𝐑𝐎 𝐌𝐃 𝐕7",
               serverMessageId: -1,
             };
-            const options3 = {
+            const forwardContext = {
               forwardingScore: 1,
               isForwarded: true,
-              forwardedNewsletterMessageInfo: options2,
+              forwardedNewsletterMessageInfo: newsletterInfo,
             };
             const content = {
-              text: text11,
-              contextInfo: options3,
+              text: banner,
+              contextInfo: forwardContext,
             };
-            await baileysResult.sendMessage(text2, content);
+            await sock.sendMessage(ownJid, content);
           }
         } catch (err) {
           printLog("error", "Failed to send connection message: " + err.message);
         }
         try {
-          const text2 = "https://chat.whatsapp.com/JLC2FZuUTue52ERUe8jc0u";
-          const matchResult = text2.match(/chat\.whatsapp\.com\/([a-zA-Z0-9-_]+)/);
+          const inviteLink = "https://chat.whatsapp.com/JLC2FZuUTue52ERUe8jc0u";
+          const matchResult = inviteLink.match(/chat\.whatsapp\.com\/([a-zA-Z0-9-_]+)/);
           if (matchResult) {
-            const value2 = matchResult[1];
-            const groupAcceptInviteResult = await baileysResult.groupAcceptInvite(value2);
+            const inviteCode = matchResult[1];
+            const groupAcceptInviteResult = await sock.groupAcceptInvite(inviteCode);
             if (groupAcceptInviteResult) {
               printLog("success", "Auto-joined group: " + groupAcceptInviteResult);
             }
@@ -726,7 +726,7 @@ async function sendHelper() {
         }
         await delay(3000);
         try {
-          await baileysResult.newsletterFollow("120363404082008434@newsletter");
+          await sock.newsletterFollow("120363404082008434@newsletter");
           printLog("success", "Auto-followed SubZero MD channel");
         } catch (err) {
           if (
@@ -741,10 +741,10 @@ async function sendHelper() {
         }
         await delay(1999);
         try {
-          items = JSON.parse(fs.readFileSync("./data/owner.json", "utf-8"));
+          ownerNumbers = JSON.parse(fs.readFileSync("./data/owner.json", "utf-8"));
         } catch (err) {}
         printLog("info", "[ " + (config.botName || "SUBZERO-MD") + " ]");
-        printLog("info", "WA NUMBER  : " + (items[0] || config.ownerNumber || ""));
+        printLog("info", "WA NUMBER  : " + (ownerNumbers[0] || config.ownerNumber || ""));
         printLog("success", "Bot Connected Successfully!");
         printLog("info", "Plugins   : " + commandHandler.commands.size);
         printLog("info", "Prefixes   : " + config.prefixes.join(", "));
@@ -764,7 +764,7 @@ async function sendHelper() {
           cachedWaWebVersion = null;
           cachedWaWebVersionAt = 0;
         }
-        const value2 = statusCode !== DisconnectReason.loggedOut && statusCode !== 401;
+        const shouldReconnect = statusCode !== DisconnectReason.loggedOut && statusCode !== 401;
         if (statusCode === DisconnectReason.loggedOut || statusCode === 401) {
           try {
             rmSync("./session", {
@@ -773,10 +773,10 @@ async function sendHelper() {
             });
           } catch (err) {}
           await delay(3000);
-          sendHelper();
+          connectSocket();
           return;
         }
-        if (value2) {
+        if (shouldReconnect) {
           consecutiveCloses += 1;
           const waitMs = Math.min(5000 * Math.pow(1.6, consecutiveCloses - 1), 60000);
           printLog(
@@ -784,154 +784,154 @@ async function sendHelper() {
             "Reconnecting in " + Math.round(waitMs / 1000) + "s (attempt " + consecutiveCloses + ")...",
           );
           await delay(waitMs);
-          sendHelper();
+          connectSocket();
         }
       }
     });
-    baileysResult.ev.on("call", async (eventHandler) => {
-      await handleCall(baileysResult, eventHandler);
+    sock.ev.on("call", async (event) => {
+      await handleCall(sock, event);
     });
-    baileysResult.ev.on("group-participants.update", async (eventHandler) => {
-      await handleGroupParticipantUpdate(baileysResult, eventHandler);
+    sock.ev.on("group-participants.update", async (event) => {
+      await handleGroupParticipantUpdate(sock, event);
     });
-    baileysResult.ev.on("status.update", async (eventHandler) => {
-      await handleStatus(baileysResult, eventHandler);
+    sock.ev.on("status.update", async (event) => {
+      await handleStatus(sock, event);
     });
-    baileysResult.ev.on("messages.reaction", async (eventHandler) => {
-      await handleStatus(baileysResult, eventHandler);
+    sock.ev.on("messages.reaction", async (event) => {
+      await handleStatus(sock, event);
     });
-    baileysResult.ev.on("messages.update", async (eventHandler) => {
+    sock.ev.on("messages.update", async (event) => {
       try {
-        for (const update of eventHandler) {
+        for (const update of event) {
           const message = update?.update?.message;
           if (message?.editedMessage || message?.protocolMessage?.editedMessage) {
-            await handleEditedMessage(baileysResult, update);
+            await handleEditedMessage(sock, update);
           }
         }
       } catch (err) {
         printLog("error", "messages.update error: " + err.message);
       }
     });
-    return baileysResult;
+    return sock;
   } catch (err) {
     printLog("error", "Error in startSubZero: " + err.message);
-    if (value && !flag2) {
-      value.close();
-      value = null;
+    if (rl && !rlClosed) {
+      rl.close();
+      rl = null;
     }
     await delay(5000);
-    sendHelper();
+    connectSocket();
   }
 }
-async function fn2() {
+async function startBot() {
   await compileAll();
   await commandHandler.loadCommands();
   try {
-    const getSettingResult = await lightweightStore.getSetting("global", "customPrefix");
-    if (getSettingResult?.prefix) {
-      config.prefix = getSettingResult.prefix;
-      config.prefixes = [getSettingResult.prefix];
-      printLog("info", "Loaded persisted prefix: " + getSettingResult.prefix);
+    const prefixSetting = await lightweightStore.getSetting("global", "customPrefix");
+    if (prefixSetting?.prefix) {
+      config.prefix = prefixSetting.prefix;
+      config.prefixes = [prefixSetting.prefix];
+      printLog("info", "Loaded persisted prefix: " + prefixSetting.prefix);
     }
   } catch (err) {
     printLog("error", "Failed to load persisted prefix: " + err.message);
   }
   printLog("info", "Starting SUBZERO MD BOT...");
-  await fn();
+  await prepareSession();
   await delay(3000);
-  sendHelper().catch((message) => {
-    printLog("error", "Fatal error: " + message.message);
-    if (value && !flag2) {
-      value.close();
+  connectSocket().catch((error) => {
+    printLog("error", "Fatal error: " + error.message);
+    if (rl && !rlClosed) {
+      rl.close();
     }
     process.exit(1);
   });
 }
-fn2();
-const joinedPath = path.join(process.cwd(), "session");
+startBot();
+const sessionDir = path.join(process.cwd(), "session");
 setInterval(() => {
-  if (!fs.existsSync(joinedPath)) {
+  if (!fs.existsSync(sessionDir)) {
     return;
   }
-  fs.readdir(joinedPath, (arg, arg2) => {
-    if (arg) {
+  fs.readdir(sessionDir, (err, files) => {
+    if (err) {
       return;
     }
-    for (const startsWith of arg2) {
-      if (startsWith === "creds.json") {
+    for (const fileName of files) {
+      if (fileName === "creds.json") {
         continue;
       }
-      if (startsWith.startsWith("app-state-sync-key-")) {
+      if (fileName.startsWith("app-state-sync-key-")) {
         continue;
       }
-      fs.unlink(path.join(joinedPath, startsWith), () => {});
+      fs.unlink(path.join(sessionDir, fileName), () => {});
     }
   });
 }, 180000);
-const joinedPath2 = path.join(process.cwd(), "temp");
-if (!fs.existsSync(joinedPath2)) {
-  fs.mkdirSync(joinedPath2, {
+const tempDir = path.join(process.cwd(), "temp");
+if (!fs.existsSync(tempDir)) {
+  fs.mkdirSync(tempDir, {
     recursive: true,
   });
 }
-process.env.TMPDIR = joinedPath2;
-process.env.TEMP = joinedPath2;
-process.env.TMP = joinedPath2;
+process.env.TMPDIR = tempDir;
+process.env.TEMP = tempDir;
+process.env.TMP = tempDir;
 setInterval(() => {
-  fs.readdir(joinedPath2, (arg, arg2) => {
-    if (arg) {
+  fs.readdir(tempDir, (err, files) => {
+    if (err) {
       return;
     }
-    for (const value2 of arg2) {
-      const joinedPath3 = path.join(joinedPath2, value2);
-      fs.stat(joinedPath3, (arg3, mtimeMs) => {
-        if (!arg3 && Date.now() - mtimeMs.mtimeMs > 10800000) {
-          fs.unlink(joinedPath3, () => {});
+    for (const fileName of files) {
+      const filePath = path.join(tempDir, fileName);
+      fs.stat(filePath, (statErr, stats) => {
+        if (!statErr && Date.now() - stats.mtimeMs > 10800000) {
+          fs.unlink(filePath, () => {});
         }
       });
     }
   });
 }, 3600000);
-const items2 = [path.join(__dirname, "./utils"), path.join(__dirname, "./command")];
-items2.forEach((entry) => {
-  if (!fs.existsSync(entry)) {
+const sourceDirs = [path.join(__dirname, "./utils"), path.join(__dirname, "./command")];
+sourceDirs.forEach((sourceDir) => {
+  if (!fs.existsSync(sourceDir)) {
     return;
   }
-  fs.readdirSync(entry)
-    .filter((item) => item.endsWith(".js"))
-    .forEach((entry2) => {
-      const joinedPath3 = path.join(entry, entry2);
+  fs.readdirSync(sourceDir)
+    .filter((fileName) => fileName.endsWith(".js"))
+    .forEach((fileName) => {
+      const filePath = path.join(sourceDir, fileName);
       try {
-        const fileContents = fs.readFileSync(joinedPath3, "utf-8");
-        const value2 = syntax_error(fileContents, entry2, {
+        const fileContents = fs.readFileSync(filePath, "utf-8");
+        const syntaxErrorResult = syntaxError(fileContents, fileName, {
           sourceType: "module",
           allowAwaitOutsideFunction: true,
         });
-        if (value2) {
-          console.error(chalk.red("❌ Syntax error in " + joinedPath3 + ":\n" + value2));
+        if (syntaxErrorResult) {
+          console.error(chalk.red("❌ Syntax error in " + filePath + ":\n" + syntaxErrorResult));
         }
       } catch (err) {
-        console.error(chalk.yellow("⚠️ Cannot read file " + joinedPath3 + ":\n" + err));
+        console.error(chalk.yellow("⚠️ Cannot read file " + filePath + ":\n" + err));
       }
     });
 });
-process.on("uncaughtException", (eventHandler) => {
-  printLog("error", "Uncaught Exception: " + eventHandler.message);
-  console.error(eventHandler.stack);
+process.on("uncaughtException", (error) => {
+  printLog("error", "Uncaught Exception: " + error.message);
+  console.error(error.stack);
   writeErrorLog({
     type: "uncaughtException",
-    error: eventHandler.message,
-    stack: eventHandler.stack,
+    error: error.message,
+    stack: error.stack,
     timestamp: new Date().toISOString(),
   });
 });
-process.on("unhandledRejection", (eventHandler) => {
-  printLog("error", "Unhandled Rejection: " + eventHandler.message);
-  console.error(eventHandler.stack);
+process.on("unhandledRejection", (reason) => {
+  printLog("error", "Unhandled Rejection: " + reason.message);
+  console.error(reason.stack);
   writeErrorLog({
     type: "unhandledRejection",
-    error: eventHandler.message,
-    stack: eventHandler.stack,
+    error: reason.message,
+    stack: reason.stack,
     timestamp: new Date().toISOString(),
   });
 });
