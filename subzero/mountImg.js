@@ -1,0 +1,53 @@
+// Powered by Mr Frank
+import axios from "axios";
+export default {
+  command: "mountain",
+  aliases: ["mountains", "mountainimg"],
+  category: "images",
+  description: "Get a random mountain image",
+  usage: ".mountain",
+  async handler(sock, msg, args, extra) {
+    const chatId = extra.chatId || msg.key.remoteJid;
+    try {
+      const cached = await axios.get(
+        "https://raw.githubusercontent.com/Mr Frank/Database/main/images/mountain.json",
+      );
+      if (!cached.data || !Array.isArray(cached.data) || cached.data.length === 0) {
+        const sendOptions = {
+          quoted: msg,
+        };
+        return await sock.sendMessage(
+          chatId,
+          {
+            text: "❌ Failed to fetch image.",
+          },
+          sendOptions,
+        );
+      }
+      const value = cached.data[Math.floor(Math.random() * cached.data.length)];
+      const options = {
+        url: value,
+      };
+      const options2 = {
+        image: options,
+        caption: "🏔️ Mountain Image",
+      };
+      const sendOptions = {
+        quoted: msg,
+      };
+      await sock.sendMessage(chatId, options2, sendOptions);
+    } catch (err) {
+      console.error("Mountain image plugin error:", err);
+      const sendOptions = {
+        quoted: msg,
+      };
+      await sock.sendMessage(
+        chatId,
+        {
+          text: "❌ Error while fetching image.",
+        },
+        sendOptions,
+      );
+    }
+  },
+};

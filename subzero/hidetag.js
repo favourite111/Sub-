@@ -1,0 +1,103 @@
+// Powered by Mr Frank
+import { downloadContentFromMessage } from "@whiskeysockets/baileys";
+import fs from "fs";
+import path from "path";
+async function fileHelper(arg, extension) {
+  const stream = await downloadContentFromMessage(arg, extension);
+  let fromResult = Buffer.from([]);
+  for await (const value of stream) {
+    fromResult = Buffer.concat([fromResult, value]);
+  }
+  const joinedPath = path.join(__dirname, "../temp/", Date.now() + "." + extension);
+  if (!fs.existsSync(path.dirname(joinedPath))) {
+    fs.mkdirSync(path.dirname(joinedPath), {
+      recursive: true,
+    });
+  }
+  fs.writeFileSync(joinedPath, fromResult);
+  return joinedPath;
+}
+export default {
+  command: "hidetag",
+  aliases: ["ht", "htag"],
+  category: "admin",
+  description: "Tag all non-admin members without showing their names",
+  usage: ".hidetag <message> or reply to message",
+  groupOnly: true,
+  adminOnly: true,
+  async handler(sock, msg, args, extra) {
+    const chatId = extra.chatId || msg.key.remoteJid;
+    const isBotAdmin = extra.isBotAdmin;
+    const text = extra.rawText || "";
+    const trimmed = text.slice(8).trim();
+    if (!isBotAdmin) {
+      const sendOptions = {
+        quoted: msg,
+      };
+      await sock.sendMessage(
+        chatId,
+        {
+          text: "❌ *Please make the bot an admin first*",
+        },
+        sendOptions,
+      );
+      return;
+    }
+    const groupMetadataResult = await sock.groupMetadata(chatId);
+    const items = groupMetadataResult.participants || [];
+    const mapped = items.filter((item) => !item.admin).map((item) => item.id);
+    const quotedMessage = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
+    if (quotedMessage) {
+      let options = {};
+      if (quotedMessage.imageMessage) {
+        const value = await fileHelper(quotedMessage.imageMessage, "image");
+        const options2 = {
+          url: value,
+        };
+        const options3 = {
+          image: options2,
+          caption: trimmed || quotedMessage.imageMessage.caption || "",
+          mentions: mapped,
+        };
+        options = options3;
+      } else if (quotedMessage.videoMessage) {
+        const value = await fileHelper(quotedMessage.videoMessage, "video");
+        const options2 = {
+          url: value,
+        };
+        const options3 = {
+          video: options2,
+          caption: trimmed || quotedMessage.videoMessage.caption || "",
+          mentions: mapped,
+        };
+        options = options3;
+      } else if (quotedMessage.conversation || quotedMessage.extendedTextMessage) {
+        const content = {
+          text: quotedMessage.conversation || quotedMessage.extendedTextMessage.text,
+          mentions: mapped,
+        };
+        options = content;
+      } else if (quotedMessage.documentMessage) {
+        const value = await fileHelper(quotedMessage.documentMessage, "document");
+        const options2 = {
+          url: value,
+        };
+        options = {
+          document: options2,
+          fileName: quotedMessage.documentMessage.fileName,
+          caption: trimmed || "",
+          mentions: mapped,
+        };
+      }
+      if (Object.keys(options).length > 0) {
+        await sock.sendMessage(chatId, options);
+      }
+    } else {
+      const content = {
+        text: trimmed || "📢 *Announcement for all members*",
+        mentions: mapped,
+      };
+      await sock.sendMessage(chatId, content);
+    }
+  },
+};

@@ -1,0 +1,34 @@
+// Powered by Mr Frank
+export default {
+  command: "unmute",
+  aliases: ["unsilence"],
+  category: "admin",
+  description: "Unmute the group",
+  usage: ".unmute",
+  groupOnly: true,
+  adminOnly: true,
+  async handler(sock, quoted, args, arg) {
+    const { chatId, channelInfo } = arg;
+    try {
+      await sock.groupSettingUpdate(chatId, "not_announcement");
+      const content = {
+        text: "The group has been unmuted.",
+        ...channelInfo,
+      };
+      const sendOptions = {
+        quoted,
+      };
+      await sock.sendMessage(chatId, content, sendOptions);
+    } catch (err) {
+      console.error("Error unmuting group:", err);
+      const content = {
+        text: "Failed to unmute the group.",
+        ...channelInfo,
+      };
+      const sendOptions = {
+        quoted,
+      };
+      await sock.sendMessage(chatId, content, sendOptions);
+    }
+  },
+};
