@@ -8,21 +8,21 @@ const syntax_error = require("syntax-error");
 const { parsePhoneNumber } = require("awesome-phonenumber");
 const readline = require("readline");
 const qrcode = require("qrcode");
-const { smsg } = require("./lib/myfunc.js");
-const { compileAll } = require("./lib/compile.js");
+const { smsg } = require("./utils/myfunc.js");
+const { compileAll } = require("./utils/compile.js");
 const baileys = require("@whiskeysockets/baileys").default;
 const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers, jidDecode, jidNormalizedUser, makeCacheableSignalKeyStore, delay } = require("@whiskeysockets/baileys");
 const node_cache = require("node-cache");
 const pino = require("pino");
 const config = require("./config.js");
-const lightweightStore = require("./lib/lightweight_store.js");
-const session = require("./lib/session.js");
-const { server, PORT } = require("./lib/server.js");
-const { printLog } = require("./lib/print.js");
-const { writeErrorLog } = require("./lib/logger.js");
-const { handleMessages, handleGroupParticipantUpdate, handleStatus, handleCall } = require("./lib/messageHandler.js");
-const { handleEditedMessage } = require("./subzero/antiedit.js");
-const commandHandler = require("./lib/commandHandler.js");
+const lightweightStore = require("./utils/lightweight_store.js");
+const session = require("./utils/session.js");
+const { server, PORT } = require("./utils/server.js");
+const { printLog } = require("./utils/print.js");
+const { writeErrorLog } = require("./utils/logger.js");
+const { handleMessages, handleGroupParticipantUpdate, handleStatus, handleCall } = require("./utils/messageHandler.js");
+const { handleEditedMessage } = require("./command/antiedit.js");
+const commandHandler = require("./utils/commandHandler.js");
 lightweightStore.readFromFile();
 setInterval(() => lightweightStore.writeToFile(), config.storeWriteInterval || 10000);
 setInterval(() => {
@@ -578,7 +578,7 @@ async function sendHelper() {
         consecutiveCloses = 0;
         printLog("success", "SubZero Bot connected successfully!");
         try {
-          const value2 = require("./subzero/setbio.js");
+          const value2 = require("./command/setbio.js");
           const startAutoBio = value2.startAutoBio || value2.default?.startAutoBio;
           if (typeof startAutoBio === "function") {
             startAutoBio(connection);
@@ -892,7 +892,7 @@ setInterval(() => {
     }
   });
 }, 3600000);
-const items2 = [path.join(__dirname, "./lib"), path.join(__dirname, "./subzero")];
+const items2 = [path.join(__dirname, "./utils"), path.join(__dirname, "./command")];
 items2.forEach((entry) => {
   if (!fs.existsSync(entry)) {
     return;

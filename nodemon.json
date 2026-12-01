@@ -1,6 +1,6 @@
 {
-  "watch": ["index.js", "lib", "subzero", "config.js", "settings.js"],
+  "watch": ["index.js", "utils", "command", "config.js", "settings.js"],
   "ext": "js",
-  "ignore": ["node_modules/*", "*.json", "session/*", "temp/*", "data/*", "logs/*", "*.log", "lib/bin/*"],
+  "ignore": ["node_modules/*", "*.json", "session/*", "temp/*", "data/*", "logs/*", "*.log", "utils/bin/*"],
   "exec": "node index.js"
 }

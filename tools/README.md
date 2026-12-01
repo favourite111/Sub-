@@ -9,8 +9,8 @@ They can be reused to convert future ESM plugins (e.g. from upstream releases).
 
 ## Convert a file or folder
 
-    node tools/convert-esm-to-cjs.mjs ./subzero
-    node tools/cleanup-pass.mjs ./subzero
+    node tools/convert-esm-to-cjs.mjs ./command
+    node tools/cleanup-pass.mjs ./command
 
 The converter is AST-based (Babel) and makes surgical text edits — it does NOT
 reformat your code. It handles: import/export syntax, import.meta.url boilerplate,

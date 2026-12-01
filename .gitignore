@@ -6,4 +6,4 @@ auth_info_*
 *.log
 logs/
 temp/
-lib/bin/
+utils/bin/
