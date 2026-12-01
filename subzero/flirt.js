@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "flirt",
   aliases: ["flirty", "pickuplines"],
   category: "fun",

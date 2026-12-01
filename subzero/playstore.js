@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import axios from "axios";
-import config from "../config.js";
+const axios = require("axios");
+const config = require("../config.js");
 const text = "https://api.princetechn.com/api/search/playstore";
 const text2 = "prince";
 const footer = config.footer;
@@ -45,7 +45,7 @@ const callback4 = (arg, arg2 = 100) => {
   }
   return arg.substring(0, arg2 - 3) + "...";
 };
-export default {
+module.exports = {
   command: "playstore",
   aliases: ["ps", "appsearch", "googleplay"],
   category: "search",

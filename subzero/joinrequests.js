@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "joinrequests",
   aliases: ["gcreqs", "groupreqs", "pendingjoins", "approvejoin", "rejectjoin"],
   category: "group",

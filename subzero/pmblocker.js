@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import fs from "fs";
-import lightweightStore from "../lib/lightweight_store.js";
+const fs = require("fs");
+const lightweightStore = require("../lib/lightweight_store.js");
 const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
@@ -72,7 +72,7 @@ async function fileHelper2(arg, trim) {
     console.error("Error writing PM blocker state:", err);
   }
 }
-export default {
+module.exports = {
   command: "pmblocker",
   aliases: ["pmblock", "blockpm", "antipm"],
   category: "owner",

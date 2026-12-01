@@ -1,10 +1,10 @@
 // Powered by Mr Frank
-import config from "../config.js";
+const config = require("../config.js");
 const footer = config.footer;
 const text = "https://i.postimg.cc/XNTmcqZ3/subzero-menu.png";
 const text2 = "https://i.postimg.cc/k4Kd698F/IMG-20250305-WA0000.jpg";
 const text3 = "263719647303";
-export default {
+module.exports = {
   command: "report",
   aliases: ["bug", "feedback", "issue"],
   category: "misc",

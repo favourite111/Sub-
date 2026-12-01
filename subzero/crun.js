@@ -1,11 +1,11 @@
 // Powered by Mr Frank
-import { exec } from "child_process";
-import { promisify } from "util";
-import fs from "fs";
-import path from "path";
-import { TEMP_DIR } from "../lib/paths.js";
+const { exec } = require("child_process");
+const { promisify } = require("util");
+const fs = require("fs");
+const path = require("path");
+const { TEMP_DIR } = require("../lib/paths.js");
 const promisifyResult = promisify(exec);
-export default {
+module.exports = {
   command: "crun",
   aliases: ["cpp", "runcpp", "c++"],
   category: "utility",
@@ -19,7 +19,7 @@ export default {
     const flag = !!quotedMessage?.documentMessage;
     let text2 = "";
     if (flag) {
-      const { downloadMediaMessage } = await import("@whiskeysockets/baileys");
+      const { downloadMediaMessage } = require("@whiskeysockets/baileys");
       const options = {
         documentMessage: quotedMessage.documentMessage,
       };

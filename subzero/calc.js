@@ -40,7 +40,7 @@ function mathHelper(replace) {
     return toPrecision.toPrecision(10).replace(/\.?0+$/, "");
   }
 }
-export default {
+module.exports = {
   command: "calc",
   aliases: ["math", "calculate", "solve"],
   category: "utility",

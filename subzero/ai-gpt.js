@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import axios from "axios";
-import config from "../config.js";
+const axios = require("axios");
+const config = require("../config.js");
 const items = [
   (arg) => "https://mistral.stacktoy.workers.dev/?apikey=Suhail&text=" + encodeURIComponent(arg),
   (arg) => "https://llama.gtech-apiz.workers.dev/?apikey=Suhail&text=" + encodeURIComponent(arg),
@@ -22,7 +22,7 @@ const callback = async (arg) => {
   }
   throw new Error("All AI APIs failed");
 };
-export default {
+module.exports = {
   command: "gpt",
   aliases: ["ai", "chat", "ask", "mistral", "llama"],
   category: "ai",

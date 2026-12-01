@@ -1,44 +1,28 @@
 // Powered by Mr Frank
-import "./config.js";
-import fs from "fs";
-import { existsSync, mkdirSync, rmSync } from "fs";
-import path, { dirname } from "path";
-import chalk from "chalk";
-import syntax_error from "syntax-error";
-import { parsePhoneNumber } from "awesome-phonenumber";
-import readline from "readline";
-import qrcode from "qrcode";
-import { fileURLToPath } from "url";
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-import { smsg } from "./lib/myfunc.js";
-import { compileAll } from "./lib/compile.js";
-import baileys, {
-  useMultiFileAuthState,
-  DisconnectReason,
-  fetchLatestBaileysVersion,
-  Browsers,
-  jidDecode,
-  jidNormalizedUser,
-  makeCacheableSignalKeyStore,
-  delay,
-} from "@whiskeysockets/baileys";
-import node_cache from "node-cache";
-import pino from "pino";
-import config from "./config.js";
-import lightweightStore from "./lib/lightweight_store.js";
-import session from "./lib/session.js";
-import { server, PORT } from "./lib/server.js";
-import { printLog } from "./lib/print.js";
-import { writeErrorLog } from "./lib/logger.js";
-import {
-  handleMessages,
-  handleGroupParticipantUpdate,
-  handleStatus,
-  handleCall,
-} from "./lib/messageHandler.js";
-import { handleEditedMessage } from "./subzero/antiedit.js";
-import commandHandler from "./lib/commandHandler.js";
+require("./config.js");
+const fs = require("fs");
+const { existsSync, mkdirSync, rmSync } = require("fs");
+const path = require("path");
+const chalk = require("chalk").default;
+const syntax_error = require("syntax-error");
+const { parsePhoneNumber } = require("awesome-phonenumber");
+const readline = require("readline");
+const qrcode = require("qrcode");
+const { smsg } = require("./lib/myfunc.js");
+const { compileAll } = require("./lib/compile.js");
+const baileys = require("@whiskeysockets/baileys").default;
+const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers, jidDecode, jidNormalizedUser, makeCacheableSignalKeyStore, delay } = require("@whiskeysockets/baileys");
+const node_cache = require("node-cache");
+const pino = require("pino");
+const config = require("./config.js");
+const lightweightStore = require("./lib/lightweight_store.js");
+const session = require("./lib/session.js");
+const { server, PORT } = require("./lib/server.js");
+const { printLog } = require("./lib/print.js");
+const { writeErrorLog } = require("./lib/logger.js");
+const { handleMessages, handleGroupParticipantUpdate, handleStatus, handleCall } = require("./lib/messageHandler.js");
+const { handleEditedMessage } = require("./subzero/antiedit.js");
+const commandHandler = require("./lib/commandHandler.js");
 lightweightStore.readFromFile();
 setInterval(() => lightweightStore.writeToFile(), config.storeWriteInterval || 10000);
 setInterval(() => {
@@ -220,7 +204,7 @@ async function resolveWaWebVersion() {
 
   // 1) Baileys' own live resolver (present in newer builds)
   try {
-    const mod = await import("@whiskeysockets/baileys");
+    const mod = require("@whiskeysockets/baileys");
     if (typeof mod.fetchLatestWaWebVersion === "function") {
       const result = await mod.fetchLatestWaWebVersion();
       if (result?.version && result.isLatest !== false) {
@@ -594,7 +578,7 @@ async function sendHelper() {
         consecutiveCloses = 0;
         printLog("success", "SubZero Bot connected successfully!");
         try {
-          const value2 = await import("./subzero/setbio.js");
+          const value2 = require("./subzero/setbio.js");
           const startAutoBio = value2.startAutoBio || value2.default?.startAutoBio;
           if (typeof startAutoBio === "function") {
             startAutoBio(connection);

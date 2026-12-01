@@ -1,8 +1,8 @@
 // Powered by Mr Frank
-import fs from "fs";
-import path from "path";
-import { dataFile } from "../lib/paths.js";
-import lightweightStore from "../lib/lightweight_store.js";
+const fs = require("fs");
+const path = require("path");
+const { dataFile } = require("../lib/paths.js");
+const lightweightStore = require("../lib/lightweight_store.js");
 const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
@@ -103,7 +103,7 @@ function fn(arg) {
   }
   return options2;
 }
-export async function handleChatbotResponse(sock, arg, message, includes, arg2) {
+async function handleChatbotResponse(sock, arg, message, includes, arg2) {
   const chatbot = await fileHelper();
   if (!chatbot.chatbot[arg]) {
     return;
@@ -265,7 +265,7 @@ async function timeHelper2(arg, arg2) {
   console.error("All AI APIs failed");
   return null;
 }
-export default {
+module.exports = {
   command: "chatbot",
   aliases: ["bot", "ai", "achat"],
   category: "admin",
@@ -333,3 +333,4 @@ export default {
   loadUserGroupData: fileHelper,
   saveUserGroupData: fileHelper2,
 };
+module.exports.handleChatbotResponse = handleChatbotResponse;

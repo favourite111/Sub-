@@ -1,12 +1,12 @@
 // Powered by Mr Frank
-import fs_extra from "fs-extra";
-import path from "path";
-import os from "os";
-import config from "../config.js";
+const fs_extra = require("fs-extra");
+const path = require("path");
+const os = require("os");
+const config = require("../config.js");
 const footer = config.footer;
 const text = "https://i.postimg.cc/XNTmcqZ3/subzero-menu.png";
 const value = config.prefixes[0];
-export default {
+module.exports = {
   command: "vcf",
   aliases: ["contacts", "exportcontacts", "groupcontacts"],
   category: "tools",

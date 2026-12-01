@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import axios from "axios";
-export default {
+const axios = require("axios");
+module.exports = {
   command: "sora",
   aliases: ["txt2video", "aiVideo"],
   category: "ai",

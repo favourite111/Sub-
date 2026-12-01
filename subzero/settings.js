@@ -1,8 +1,8 @@
-import isOwnerOrSudo from "../lib/isOwner.js";
-import { getChatbot, getWelcome, getGoodbye, getAntitag } from "../lib/index.js";
-import store from "../lib/lightweight_store.js";
-import { cleanJid } from "../lib/isOwner.js";
-export default {
+const isOwnerOrSudo = require("../lib/isOwner.js");
+const { getChatbot, getWelcome, getGoodbye, getAntitag } = require("../lib/index.js");
+const store = require("../lib/lightweight_store.js");
+const { cleanJid } = require("../lib/isOwner.js");
+module.exports = {
   command: "settings",
   aliases: ["config", "setting"],
   category: "owner",
@@ -66,7 +66,7 @@ export default {
       ]);
 
       // cmdreact stored in userGroupData.json
-      const value = (await import("fs")).default;
+      const value = require("fs");
       let flag = true;
       try {
         const parsed = JSON.parse(value.readFileSync("./data/userGroupData.json", "utf-8"));

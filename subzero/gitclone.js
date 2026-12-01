@@ -1,8 +1,8 @@
 // Powered by Mr Frank
-import config from "../config.js";
+const config = require("../config.js");
 const footer = config.footer;
 const text = "https://i.postimg.cc/XNTmcqZ3/subzero-menu.png";
-export default {
+module.exports = {
   command: "gitclone",
   aliases: ["githubdl", "clone", "gitdl"],
   category: "download",

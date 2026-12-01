@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-import axios from "axios";
+const axios = require("axios");
 function fn(replace) {
   if (!replace) {
     return "N/A";
@@ -8,7 +8,7 @@ function fn(replace) {
     String.fromCharCode(parseInt(replace2.replace("\\u", ""), 16)),
   );
 }
-export default {
+module.exports = {
   command: "genshin",
   aliases: ["gh", "uid"],
   category: "stalk",

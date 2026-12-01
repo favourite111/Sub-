@@ -1,9 +1,9 @@
 // Powered by Mr Frank
-import axios from "axios";
-import path from "path";
-import fs from "fs";
-import mime_types from "mime-types";
-import config from "../config.js";
+const axios = require("axios");
+const path = require("path");
+const fs = require("fs");
+const mime_types = require("mime-types");
+const config = require("../config.js");
 const footer = config.footer;
 const text = "https://i.postimg.cc/XNTmcqZ3/subzero-menu.png";
 const callback = () => {
@@ -46,7 +46,7 @@ const callback4 = (arg, arg2, arg3) => {
   } catch (err) {}
   return callback2("file", arg3);
 };
-export default {
+module.exports = {
   command: "fetch",
   aliases: ["get", "http", "curl", "download"],
   category: "tools",

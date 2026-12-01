@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-import lightweightStore from "../lib/lightweight_store.js";
+const lightweightStore = require("../lib/lightweight_store.js");
 async function sendHelper(sock, key, arg, arg2) {
   const { chatId, channelInfo } = arg2;
   const remoteJid = key.key.participant || key.key.remoteJid;
@@ -118,4 +118,4 @@ const options = {
   ownerOnly: true,
   handler: sendHelper,
 };
-export default options;
+module.exports = options;

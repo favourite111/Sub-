@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import lightweightStore from "../lib/lightweight_store.js";
-import fs from "fs";
-import { dataFile } from "../lib/paths.js";
+const lightweightStore = require("../lib/lightweight_store.js");
+const fs = require("fs");
+const { dataFile } = require("../lib/paths.js");
 const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
@@ -9,7 +9,7 @@ const DB_URL = process.env.DB_URL;
 const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
 const dataFileResult = dataFile("antiedit.json");
 const map = new Map();
-export function storeMessage(arg, arg2, arg3) {
+function storeMessage(arg, arg2, arg3) {
   if (!arg || !arg2) {
     return;
   }
@@ -65,7 +65,7 @@ async function fileHelper2(arg) {
     console.error("Antiedit config save error:", err);
   }
 }
-export async function handleEditedMessage(sock, msg) {
+async function handleEditedMessage(sock, msg) {
   try {
     const mode = await fileHelper();
     const text = mode.mode || "false";
@@ -149,7 +149,7 @@ export async function handleEditedMessage(sock, msg) {
     console.error("[ANTIEDIT] handleEditedMessage error:", err);
   }
 }
-export default {
+module.exports = {
   command: "antiedit",
   aliases: ["ae"],
   category: "owner",
@@ -237,3 +237,5 @@ export default {
   loadAntieditConfig: fileHelper,
   saveAntieditConfig: fileHelper2,
 };
+module.exports.storeMessage = storeMessage;
+module.exports.handleEditedMessage = handleEditedMessage;

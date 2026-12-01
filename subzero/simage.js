@@ -1,9 +1,9 @@
 // Powered by Mr Frank
-import sharp from "sharp";
-import fs from "fs";
-import fs2 from "fs/promises";
-import path from "path";
-import { downloadContentFromMessage } from "@whiskeysockets/baileys";
+const sharp = require("sharp");
+const fs = require("fs");
+const fs2 = require("fs/promises");
+const path = require("path");
+const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
 const text = "./temp";
 if (!fs.existsSync(text)) {
   fs.mkdirSync(text);
@@ -18,7 +18,7 @@ const callback = (filePath) => {
     }
   }, 10000);
 };
-export default {
+module.exports = {
   command: "s2img",
   aliases: ["simage", "stoimg"],
   category: "stickers",

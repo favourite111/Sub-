@@ -1,4 +1,4 @@
-import "dotenv/config";
+require("dotenv/config");
 const options = {
   /* ================= DATABASE ================= */
 
@@ -27,4 +27,4 @@ const options = {
 if (options.DATABASE_URL && !process.env.DATABASE_URL) {
   process.env.DATABASE_URL = options.DATABASE_URL;
 }
-export default options;
+module.exports = options;

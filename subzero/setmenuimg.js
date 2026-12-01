@@ -1,12 +1,12 @@
 // Powered by Mr Frank
-import { downloadMediaMessage } from "@whiskeysockets/baileys";
-import axios from "axios";
-import form_data from "form-data";
-import fs_extra from "fs-extra";
-import path from "path";
-import os from "os";
-import lightweightStore from "../lib/lightweight_store.js";
-import config from "../config.js";
+const { downloadMediaMessage } = require("@whiskeysockets/baileys");
+const axios = require("axios");
+const form_data = require("form-data");
+const fs_extra = require("fs-extra");
+const path = require("path");
+const os = require("os");
+const lightweightStore = require("../lib/lightweight_store.js");
+const config = require("../config.js");
 const footer = config.footer;
 const options = {
   BASE_URL: "https://mrfrankk-cdn.hf.space",
@@ -30,7 +30,7 @@ function fn(includes) {
   }
   return ".bin";
 }
-export default {
+module.exports = {
   command: "setmenuimg",
   aliases: ["setmenuimage", "menuimg", "setmenuvid"],
   category: "owner",

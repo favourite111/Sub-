@@ -1,11 +1,11 @@
 // Powered by Mr Frank
-import fs from "fs";
-import path from "path";
-import axios from "axios";
-import { File } from "megajs";
-import os from "os";
-import { dataFile } from "../lib/paths.js";
-import lightweightStore from "../lib/lightweight_store.js";
+const fs = require("fs");
+const path = require("path");
+const axios = require("axios");
+const { File } = require("megajs");
+const os = require("os");
+const { dataFile } = require("../lib/paths.js");
+const lightweightStore = require("../lib/lightweight_store.js");
 const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
@@ -315,7 +315,7 @@ async function sendHelper3(sock, arg, arg2, arg3, caption, quoted) {
     await sock.sendMessage(arg, value2 ? options4 : options6, sendOptions);
   }
 }
-export async function handleAutoDownload(sock, key, arg, match, arg2) {
+async function handleAutoDownload(sock, key, arg, match, arg2) {
   try {
     if (!match) {
       return;
@@ -379,7 +379,7 @@ export async function handleAutoDownload(sock, key, arg, match, arg2) {
     console.error("[AUTODL] handleAutoDownload error:", err.message);
   }
 }
-export default {
+module.exports = {
   command: "autodl",
   aliases: ["autodownload", "autosave"],
   category: "owner",
@@ -511,3 +511,4 @@ export default {
     );
   },
 };
+module.exports.handleAutoDownload = handleAutoDownload;

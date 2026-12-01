@@ -1,8 +1,8 @@
 // Powered by Mr Frank
-import fs from "fs";
-import path from "path";
-import { dataFile } from "../lib/paths.js";
-import lightweightStore from "../lib/lightweight_store.js";
+const fs = require("fs");
+const path = require("path");
+const { dataFile } = require("../lib/paths.js");
+const lightweightStore = require("../lib/lightweight_store.js");
 const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
@@ -63,7 +63,7 @@ async function fn2() {
     return false;
   }
 }
-export async function handleAutotypingForMessage(sock, arg, length) {
+async function handleAutotypingForMessage(sock, arg, length) {
   const flag2 = await fn2();
   if (flag2) {
     return false;
@@ -113,7 +113,7 @@ async function timeHelper(sock, arg) {
   }
   return false;
 }
-export async function showTypingAfterCommand(sock, arg) {
+async function showTypingAfterCommand(sock, arg) {
   const flag2 = await fn2();
   if (flag2) {
     return false;
@@ -133,7 +133,7 @@ export async function showTypingAfterCommand(sock, arg) {
   }
   return false;
 }
-export default {
+module.exports = {
   command: "autotyping",
   aliases: ["typing", "autotype"],
   category: "owner",
@@ -242,3 +242,5 @@ export default {
   handleAutotypingForCommand: timeHelper,
   showTypingAfterCommand,
 };
+module.exports.handleAutotypingForMessage = handleAutotypingForMessage;
+module.exports.showTypingAfterCommand = showTypingAfterCommand;

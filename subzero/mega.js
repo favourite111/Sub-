@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import { File } from "megajs";
-import path from "path";
+const { File } = require("megajs");
+const path = require("path");
 const callback = (arg) => {
   if (arg === 0) {
     return "0 Bytes";
@@ -26,7 +26,7 @@ const options = {
   ".mp3": "audio/mpeg",
   ".mkv": "video/x-matroska",
 };
-export default {
+module.exports = {
   command: "mega",
   aliases: ["megadl"],
   category: "download",

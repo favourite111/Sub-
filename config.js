@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import settings from "./settings.js";
-import "dotenv/config";
+const settings = require("./settings.js");
+require("dotenv/config");
 const value = process.env.PREFIXES ? process.env.PREFIXES.split(",") : [".", "!", "/", "#"];
 const options = {
   botName: settings.botName || process.env.BOT_NAME || "SUBZERO-MD",
@@ -16,10 +16,10 @@ const options = {
   timeZone: process.env.TIMEZONE || "Africa/Harare",
   channelLink: process.env.CHANNEL_LINK || "https://whatsapp.com/channel/0029Vb7D70MI7BeC0xUnKb05",
   channelInviteKey: process.env.CHANNEL_INVITE_KEY || "0029Vb7D70MI7BeC0xUnKb05",
-  repoLink: process.env.REPO_LINK || "https://github.com/mrfrankofcc/SUBZERO-MD",
+  repoLink: process.env.REPO_LINK || "https://github.com/favourite111/Sub-",
   updateZipUrl:
     process.env.UPDATE_URL ||
-    "https://github.com/mrfrankofcc/SUBZERO-MD/archive/refs/heads/main.zip",
+    "https://github.com/favourite111/Sub-/archive/refs/heads/main.zip",
   ytChannel: process.env.YT_CHANNEL || "mrfr4nk",
   autoStatusReact: process.env.AUTO_STATUS_REACT || "false",
   autoStatusReply: process.env.AUTO_STATUS_REPLY || "false",
@@ -55,4 +55,4 @@ const options = {
     "https://api-fgmods.ddns.net": "fg-dylux",
   },
 };
-export default options;
+module.exports = options;

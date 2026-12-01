@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import yt_search from "yt-search";
-import config from "../config.js";
-export default {
+const yt_search = require("yt-search");
+const config = require("../config.js");
+module.exports = {
   command: "ytsearch",
   aliases: ["yts", "playlist", "playlista"],
   category: "music",

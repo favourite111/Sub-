@@ -45,7 +45,7 @@ async function sendHelper(sock, arg, args, arg2) {
     }
   }
 }
-export default {
+module.exports = {
   command: "demote",
   aliases: ["dmt", "removeadmin"],
   category: "admin",

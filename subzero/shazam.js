@@ -1,9 +1,8 @@
 // Powered by Mr Frank
-import { createRequire } from "module";
-import fs from "fs";
-import path from "path";
-const value = createRequire(import.meta.url)("acrcloud");
-import { downloadContentFromMessage } from "@whiskeysockets/baileys";
+const fs = require("fs");
+const path = require("path");
+const value = require("acrcloud");
+const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
 const value2 = new value({
   host: "identify-eu-west-1.acrcloud.com",
   access_key: "c33c767d683f78bd17d4bd4991955d81",
@@ -53,7 +52,7 @@ async function fn2(arg, arg2) {
   }
   return Buffer.concat(items);
 }
-export default {
+module.exports = {
   command: "shazam",
   aliases: ["whatmusic", "songid"],
   category: "info",

@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "gcset",
   aliases: ["gsetting", "groupset", "gpset"],
   category: "admin",

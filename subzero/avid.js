@@ -1,8 +1,8 @@
 // Powered by Mr Frank
-import { zeemoMp4 } from "../lib/youtube-dl.js";
-import axios from "axios";
-import yt_search from "yt-search";
-import config from "../config.js";
+const { zeemoMp4 } = require("../lib/youtube-dl.js");
+const axios = require("axios");
+const yt_search = require("yt-search");
+const config = require("../config.js");
 const footer = config.footer;
 const text = "https://i.postimg.cc/XNTmcqZ3/subzero-menu.png";
 const items = ["144", "240", "360", "480", "720", "1080"];
@@ -24,7 +24,7 @@ const createResult = axios.create({
     "Sec-Fetch-Site": "cross-site",
   },
 });
-export default {
+module.exports = {
   command: "avid",
   aliases: ["ytvideo", "video", "mp4", "ytmp4"],
   category: "download",

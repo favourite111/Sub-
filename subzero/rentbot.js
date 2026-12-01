@@ -1,17 +1,12 @@
 // Powered by Mr Frank
-import baileys, {
-  useMultiFileAuthState,
-  DisconnectReason,
-  fetchLatestBaileysVersion,
-  makeCacheableSignalKeyStore,
-  Browsers,
-} from "@whiskeysockets/baileys";
-import node_cache from "node-cache";
-import pino from "pino";
-import crypto from "crypto";
-import fs from "fs";
-import path from "path";
-import lightweightStore from "../lib/lightweight_store.js";
+const baileys = require("@whiskeysockets/baileys").default;
+const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, Browsers } = require("@whiskeysockets/baileys");
+const node_cache = require("node-cache");
+const pino = require("pino");
+const crypto = require("crypto");
+const fs = require("fs");
+const path = require("path");
+const lightweightStore = require("../lib/lightweight_store.js");
 if (!global.conns) {
   global.conns = [];
 }
@@ -69,7 +64,7 @@ async function fileHelper4() {
     return fs.readdirSync(joinedPath);
   }
 }
-export default {
+module.exports = {
   command: "rentbot",
   aliases: ["botclone", "clonebot"],
   category: "owner",
@@ -204,7 +199,7 @@ export default {
         }
       });
       try {
-        const { handleMessages } = await import("../lib/messageHandler.js");
+        const { handleMessages } = require("../lib/messageHandler.js");
         handleMessages.ev.on("messages.upsert", async (eventHandler) => {
           await handleMessages(handleMessages, eventHandler);
         });

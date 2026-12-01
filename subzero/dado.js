@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "dado",
   aliases: ["dados", "dice"],
   category: "games",

@@ -13,7 +13,7 @@ async function fn(arg) {
   }
   return response.arrayBuffer().then((data) => Buffer.from(data));
 }
-export default {
+module.exports = {
   command: "pies",
   aliases: ["pie"],
   category: "images",

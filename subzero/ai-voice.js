@@ -1,10 +1,10 @@
 // Powered by Mr Frank
-import axios from "axios";
-import config from "../config.js";
+const axios = require("axios");
+const config = require("../config.js");
 const footer = config.footer;
 const text = "120363404082008434@newsletter";
 const text2 = "https://i.postimg.cc/XNTmcqZ3/subzero-menu.png";
-export default {
+module.exports = {
   command: "aivoice",
   aliases: ["aiv", "voiceai", "aisv", "ai-voice"],
   category: "ai",

@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import lightweightStore from "../lib/lightweight_store.js";
-import fs from "fs";
+const lightweightStore = require("../lib/lightweight_store.js");
+const fs = require("fs");
 const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
@@ -57,7 +57,7 @@ async function fileHelper2(arg) {
     console.error("Error writing anticall state:", err);
   }
 }
-export default {
+module.exports = {
   command: "anticall",
   aliases: ["acall", "callblock"],
   category: "owner",

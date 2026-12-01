@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "getpp",
   aliases: ["dlpp", "profilepic", "getdp"],
   category: "general",

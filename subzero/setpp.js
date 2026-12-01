@@ -1,9 +1,9 @@
 // Powered by Mr Frank
-import fs from "fs";
-import path from "path";
-import { downloadContentFromMessage } from "@whiskeysockets/baileys";
-import isOwner from "../lib/isOwner.js";
-export default {
+const fs = require("fs");
+const path = require("path");
+const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
+const isOwner = require("../lib/isOwner.js");
+module.exports = {
   command: "setpp",
   aliases: ["setppic", "setdp"],
   category: "owner",

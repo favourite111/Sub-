@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "return",
   aliases: ["details", "det", "ret", "rawmsg"],
   category: "owner",

@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import axios from "axios";
-import config from "../config.js";
+const axios = require("axios");
+const config = require("../config.js");
 const text = "https://api.princetechn.com/api/search/wallpaper";
 const text2 = "prince";
 const footer = config.footer;
@@ -50,7 +50,7 @@ const callback4 = (match) => {
   }
   return "Unknown";
 };
-export default {
+module.exports = {
   command: "wallpaper",
   aliases: ["wall", "wp", "hdwallpaper"],
   category: "search",

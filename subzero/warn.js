@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import fs from "fs";
-import path from "path";
-import lightweightStore from "../lib/lightweight_store.js";
+const fs = require("fs");
+const path = require("path");
+const lightweightStore = require("../lib/lightweight_store.js");
 const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
@@ -40,7 +40,7 @@ async function fileHelper3(arg) {
     fs.writeFileSync(joinedPath2, JSON.stringify(arg, null, 2));
   }
 }
-export default {
+module.exports = {
   command: "warn",
   aliases: ["warning"],
   category: "admin",

@@ -1,10 +1,10 @@
 // Powered by Mr Frank
-import axios from "axios";
-import form_data from "form-data";
-import fs from "fs";
-import path from "path";
-import { downloadContentFromMessage } from "@whiskeysockets/baileys";
-export default {
+const axios = require("axios");
+const form_data = require("form-data");
+const fs = require("fs");
+const path = require("path");
+const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
+module.exports = {
   command: "sepia",
   aliases: ["vintage"],
   category: "tools",
@@ -65,7 +65,7 @@ export default {
       const options3 = {
         image: options2,
       };
-      options3.caption = "🧡 *Sepia Image*\n\n> " + (await import("../config.js")).default.footer;
+      options3.caption = "🧡 *Sepia Image*\n\n> " + require("../config.js").footer;
       const sendOptions = {
         quoted: msg,
       };

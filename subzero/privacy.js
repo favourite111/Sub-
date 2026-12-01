@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "privacy",
   aliases: ["setprivacy", "pvcy", "pri"],
   category: "menu",

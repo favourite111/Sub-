@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import config from "../config.js";
-import { isButtonMode, sendButtons } from "../lib/buttons.js";
-export default {
+const config = require("../config.js");
+const { isButtonMode, sendButtons } = require("../lib/buttons.js");
+module.exports = {
   command: "ping",
   aliases: ["p", "pong"],
   category: "general",

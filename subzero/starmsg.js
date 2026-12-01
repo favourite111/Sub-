@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "star",
   aliases: ["starmsg", "unstar", "unstarmsg"],
   category: "owner",

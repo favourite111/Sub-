@@ -1,9 +1,9 @@
 // Powered by Mr Frank
-import { downloadContentFromMessage } from "@whiskeysockets/baileys";
-import fs from "fs";
-import path from "path";
-import { uploadToFreeimage } from "../lib/uploaders.js";
-export default {
+const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
+const fs = require("fs");
+const path = require("path");
+const { uploadToFreeimage } = require("../lib/uploaders.js");
+module.exports = {
   command: "freeimage",
   aliases: ["fimg", "freeimg"],
   category: "upload",

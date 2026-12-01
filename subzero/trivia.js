@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import axios from "axios";
+const axios = require("axios");
 const options = {};
-export default {
+module.exports = {
   command: "trivia",
   aliases: ["quiz"],
   category: "games",

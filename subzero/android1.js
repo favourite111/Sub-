@@ -1,12 +1,10 @@
 // Powered by Mr Frank
-import { createRequire } from "module";
-const require = createRequire(import.meta.url);
 // api-qasim ships CJS behind an ESM wrapper ("export * from ./index.js"),
 // which never re-exports `default` — load the CJS entry explicitly.
 const api_qasim = require("api-qasim");
 const api_qasim2 = api_qasim;
-import axios from "axios";
-export default {
+const axios = require("axios");
+module.exports = {
   command: "apkdl",
   aliases: ["apk", "an1apk", "appdl", "app"],
   category: "download",

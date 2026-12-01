@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import axios from "axios";
-export default {
+const axios = require("axios");
+module.exports = {
   command: "whois",
   aliases: ["domaininfo"],
   category: "info",

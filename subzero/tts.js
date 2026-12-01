@@ -1,8 +1,8 @@
 // Powered by Mr Frank
-import { gSpeak } from "gspeak";
-import fs from "fs";
-import path from "path";
-export default {
+const { gSpeak } = require("gspeak");
+const fs = require("fs");
+const path = require("path");
+module.exports = {
   command: "tts",
   aliases: ["texttospeech", "speak"],
   category: "tools",

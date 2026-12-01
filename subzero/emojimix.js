@@ -1,8 +1,8 @@
 // Powered by Mr Frank
-import fs from "fs";
-import { exec } from "child_process";
-import path from "path";
-export default {
+const fs = require("fs");
+const { exec } = require("child_process");
+const path = require("path");
+module.exports = {
   command: "emojimix",
   aliases: ["mixemoji", "emix"],
   category: "stickers",

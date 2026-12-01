@@ -1,10 +1,10 @@
 // Powered by Mr Frank
-import fs from "fs";
-import path from "path";
-import { dataFile } from "../lib/paths.js";
-import { downloadContentFromMessage } from "@whiskeysockets/baileys";
-import { writeFile } from "fs/promises";
-import lightweightStore from "../lib/lightweight_store.js";
+const fs = require("fs");
+const path = require("path");
+const { dataFile } = require("../lib/paths.js");
+const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
+const { writeFile } = require("fs/promises");
+const lightweightStore = require("../lib/lightweight_store.js");
 const map = new Map();
 const dataFileResult = dataFile("antidelete.json");
 const joinedPath = path.join(process.cwd(), "temp");
@@ -83,7 +83,7 @@ async function fileHelper2(arg) {
     console.error("Config save error:", err);
   }
 }
-export async function storeMessage(sock, msg) {
+async function storeMessage(sock, msg) {
   try {
     const enabled = await fileHelper();
     if (!enabled.enabled) {
@@ -214,7 +214,7 @@ export async function storeMessage(sock, msg) {
     console.error("storeMessage error:", err);
   }
 }
-export async function handleMessageRevocation(sock, msg) {
+async function handleMessageRevocation(sock, msg) {
   try {
     const enabled = await fileHelper();
     if (!enabled.enabled) {
@@ -328,7 +328,7 @@ export async function handleMessageRevocation(sock, msg) {
     console.error("handleMessageRevocation error:", err);
   }
 }
-export default {
+module.exports = {
   command: "antidelete",
   aliases: ["antidel", "adel"],
   category: "owner",
@@ -403,3 +403,5 @@ export default {
   loadAntideleteConfig: fileHelper,
   saveAntideleteConfig: fileHelper2,
 };
+module.exports.storeMessage = storeMessage;
+module.exports.handleMessageRevocation = handleMessageRevocation;

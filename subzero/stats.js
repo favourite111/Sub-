@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import commandHandler from "../lib/commandHandler.js";
-export default {
+const commandHandler = require("../lib/commandHandler.js");
+module.exports = {
   command: "perf",
   aliases: ["metrics", "diagnostics"],
   category: "general",

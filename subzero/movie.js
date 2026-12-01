@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import axios from "axios";
+const axios = require("axios");
 const text = "trilogy";
-export default {
+module.exports = {
   command: "movie",
   aliases: ["film", "bollywood", "omdb", "imdb"],
   category: "info",

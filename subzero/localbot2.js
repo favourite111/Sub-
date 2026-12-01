@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import { dataFile } from "../lib/paths.js";
-import lightweightStore from "../lib/lightweight_store.js";
-import fs from "fs";
+const { dataFile } = require("../lib/paths.js");
+const lightweightStore = require("../lib/lightweight_store.js");
+const fs = require("fs");
 const flag =
   !!process.env.MONGO_URL ||
   !!process.env.POSTGRES_URL ||
@@ -529,7 +529,7 @@ async function fn4(arg, arg2) {
     "Sorry " + arg2 + ", I didn't get that. Type .menu for available commands!",
   ]);
 }
-export default {
+module.exports = {
   command: "localbot2",
   aliases: ["lbot2", "offlinebot2", "localai2", "lb2"],
   category: "ai",
@@ -612,7 +612,7 @@ export default {
     );
   },
 };
-export async function handleLocalBotMessage(sock, pushName, arg, trim, split, arg2) {
+async function handleLocalBotMessage(sock, pushName, arg, trim, split, arg2) {
   const cached = map.get(arg);
   if (!cached?.enabled) {
     return false;
@@ -645,3 +645,4 @@ export async function handleLocalBotMessage(sock, pushName, arg, trim, split, ar
   } catch {}
   return true;
 }
+module.exports.handleLocalBotMessage = handleLocalBotMessage;

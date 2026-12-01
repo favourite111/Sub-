@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import { getSudoList } from "../lib/index.js";
-import { cleanJid } from "../lib/isOwner.js";
-export default {
+const { getSudoList } = require("../lib/index.js");
+const { cleanJid } = require("../lib/isOwner.js");
+module.exports = {
   command: "listsudo",
   aliases: ["listowner", "sudolist"],
   category: "owner",

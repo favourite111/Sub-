@@ -1,8 +1,8 @@
 // Powered by Mr Frank
-import fs from "fs";
-import path from "path";
-import { downloadContentFromMessage } from "@whiskeysockets/baileys";
-export default {
+const fs = require("fs");
+const path = require("path");
+const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
+module.exports = {
   command: "setgpp",
   aliases: ["setgpic", "grouppp", "setgrouppic"],
   category: "admin",

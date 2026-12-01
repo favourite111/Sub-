@@ -1,12 +1,12 @@
 // Powered by Mr Frank
-import config from "../config.js";
-import { downloadMediaMessage } from "@whiskeysockets/baileys";
-import { exec } from "child_process";
-import fs from "fs";
-import path from "path";
-import node_webpmux from "node-webpmux";
-import crypto from "crypto";
-export async function stickercropFromBuffer(length, arg) {
+const config = require("../config.js");
+const { downloadMediaMessage } = require("@whiskeysockets/baileys");
+const { exec } = require("child_process");
+const fs = require("fs");
+const path = require("path");
+const node_webpmux = require("node-webpmux");
+const crypto = require("crypto");
+async function stickercropFromBuffer(length, arg) {
   const joinedPath = path.join(process.cwd(), "temp");
   if (!fs.existsSync(joinedPath)) {
     fs.mkdirSync(joinedPath, {
@@ -73,7 +73,7 @@ export async function stickercropFromBuffer(length, arg) {
   } catch {}
   return saveResult;
 }
-export default {
+module.exports = {
   command: "crop",
   aliases: ["stickercrop", "scrop"],
   category: "stickers",
@@ -246,3 +246,4 @@ export default {
   },
   stickercropFromBuffer,
 };
+module.exports.stickercropFromBuffer = stickercropFromBuffer;

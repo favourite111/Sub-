@@ -1,9 +1,9 @@
 // Powered by Mr Frank
-import { getBin } from "../lib/compile.js";
-import { exec } from "child_process";
-import { promisify } from "util";
+const { getBin } = require("../lib/compile.js");
+const { exec } = require("child_process");
+const { promisify } = require("util");
 const promisifyResult = promisify(exec);
-export default {
+module.exports = {
   command: "cipher",
   aliases: ["encrypt", "decrypt", "encode", "crypt"],
   category: "utility",

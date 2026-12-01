@@ -1,12 +1,10 @@
 // Powered by Mr Frank
-import { createRequire } from "module";
-const require = createRequire(import.meta.url);
 // api-qasim ships CJS behind an ESM wrapper ("export * from ./index.js"),
 // which never re-exports `default` — load the CJS entry explicitly.
 const api_qasim = require("api-qasim");
 const api_qasim2 = api_qasim;
-import { channelInfo } from "../lib/messageConfig.js";
-export default {
+const { channelInfo } = require("../lib/messageConfig.js");
+module.exports = {
   command: "wattpad",
   aliases: ["wattpadsearch", "searchwattpad"],
   category: "search",

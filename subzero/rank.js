@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-import lightweightStore from "../lib/lightweight_store.js";
+const lightweightStore = require("../lib/lightweight_store.js");
 async function fn(arg, arg2) {
   try {
     await lightweightStore.incrementMessageCount(arg, arg2);
@@ -19,7 +19,7 @@ async function fn2() {
 function fn3(arg) {
   console.log("[RANK] saveMessageCounts called (no-op - auto-saved by store)");
 }
-export default {
+module.exports = {
   command: "rank",
   aliases: ["top", "topusers", "leaderboard", "ranks"],
   category: "group",

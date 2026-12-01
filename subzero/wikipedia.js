@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import axios from "axios";
-import { channelInfo } from "../lib/messageConfig.js";
-export default {
+const axios = require("axios");
+const { channelInfo } = require("../lib/messageConfig.js");
+module.exports = {
   command: "wiki",
   aliases: ["wikipedia"],
   category: "search",

@@ -1,8 +1,8 @@
 // Powered by Mr Frank
-import { downloadContentFromMessage } from "@whiskeysockets/baileys";
-import fs from "fs";
-import path from "path";
-import { exec } from "child_process";
+const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
+const fs = require("fs");
+const path = require("path");
+const { exec } = require("child_process");
 const text =
   "🎧 *Audio Effects* 🎧\n\n• *bass*\n• *blown*\n• *deep*\n• *earrape*\n• *fast*\n• *fat*\n• *nightcore*\n• *reverse*\n• *robot*\n• *slow*\n• *chipmunk*\n\n📌 *Usage:*\nReply to an audio / voice note with:\nExample: *.audiofx bass*";
 function fn(arg) {
@@ -59,7 +59,7 @@ async function fn2(message) {
   }
   return Buffer.concat(items);
 }
-export default {
+module.exports = {
   command: "audiofx",
   aliases: [
     "bass",

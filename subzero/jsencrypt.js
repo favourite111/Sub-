@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import axios from "axios";
-import config from "../config.js";
+const axios = require("axios");
+const config = require("../config.js");
 const text = "https://api.princetechn.com/api/tools/encryptv3";
 const text2 = "prince";
 const footer = config.footer;
@@ -40,7 +40,7 @@ const callback3 = (replace) => {
   const now = Date.now();
   return "encrypted_" + (replaced || "code") + "_" + now + ".js";
 };
-export default {
+module.exports = {
   command: "encrypt",
   aliases: ["enc", "obfuscate", "protectcode"],
   category: "tools",

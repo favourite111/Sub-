@@ -1,9 +1,9 @@
 // Powered by Mr Frank
-import fs from "fs";
-import path from "path";
-import { dataFile } from "../lib/paths.js";
-import { downloadContentFromMessage } from "@whiskeysockets/baileys";
-import lightweightStore from "../lib/lightweight_store.js";
+const fs = require("fs");
+const path = require("path");
+const { dataFile } = require("../lib/paths.js");
+const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
+const lightweightStore = require("../lib/lightweight_store.js");
 const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
@@ -95,7 +95,7 @@ async function fileHelper3(assetPath) {
     console.warn("ensureDefaultSticker failed:", err?.message || err);
   }
 }
-export async function handleMentionDetection(sock, endsWith, msg) {
+async function handleMentionDetection(sock, endsWith, msg) {
   try {
     if (msg.key?.fromMe) {
       return;
@@ -466,7 +466,7 @@ async function sendHelper(sock, arg, message, arg2) {
   };
   return sock.sendMessage(arg, content, sendOptions4);
 }
-export default {
+module.exports = {
   command: "mention",
   aliases: ["setmention", "mentionreply"],
   category: "owner",
@@ -506,3 +506,4 @@ export default {
   handleMentionDetection,
   setMentionCommand: sendHelper,
 };
+module.exports.handleMentionDetection = handleMentionDetection;

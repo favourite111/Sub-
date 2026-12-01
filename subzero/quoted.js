@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import axios from "axios";
-import { Sticker, StickerTypes } from "wa-sticker-formatter";
-export default {
+const axios = require("axios");
+const { Sticker, StickerTypes } = require("wa-sticker-formatter");
+module.exports = {
   command: "quoted",
   aliases: ["q", "fakereply"],
   category: "stickers",

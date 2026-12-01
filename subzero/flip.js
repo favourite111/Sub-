@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "flip",
   aliases: ["mirror", "upside"],
   category: "tools",

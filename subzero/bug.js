@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import { generateWAMessageFromContent, proto } from "@whiskeysockets/baileys";
-import config from "../config.js";
+const { generateWAMessageFromContent, proto } = require("@whiskeysockets/baileys");
+const config = require("../config.js");
 const callback = (delay) => new Promise((resolve) => setTimeout(resolve, delay));
 async function sendHelper(sock, arg) {
   try {
@@ -200,7 +200,7 @@ async function sendHelper6(sock, arg) {
     });
   } catch (err) {}
 }
-export default [
+module.exports = [
   {
     command: "buggc",
     aliases: ["xgroup", "crashgc", "cyberkillgc", "blankgc"],

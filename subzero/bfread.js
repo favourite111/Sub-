@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "bfdecode",
   aliases: ["brun", "bfread"],
   category: "tools",

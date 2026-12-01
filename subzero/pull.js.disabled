@@ -1,9 +1,7 @@
 // Powered by Mr Frank
-import { createRequire } from "module";
-const require = createRequire(import.meta.url);
 // simple-git is CJS behind an ESM wrapper — it exposes no `default`.
 const simple_git = require("simple-git");
-export default {
+module.exports = {
   command: "gitpull",
   aliases: ["refresh", "pull"],
   category: "owner",
@@ -12,7 +10,7 @@ export default {
   ownerOnly: true,
   async handler(sock, key) {
     const remoteJid = key.key.remoteJid;
-    const value = (await import("../lib/commandHandler.js")).default;
+    const value = require("../lib/commandHandler.js");
     const value2 = simple_git();
     const now = Date.now();
     let text = "Local reload only";

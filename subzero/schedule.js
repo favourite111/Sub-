@@ -1,8 +1,8 @@
 // Powered by Mr Frank
-import fs from "fs";
-import path from "path";
-import { dataFile } from "../lib/paths.js";
-import lightweightStore from "../lib/lightweight_store.js";
+const fs = require("fs");
+const path = require("path");
+const { dataFile } = require("../lib/paths.js");
+const lightweightStore = require("../lib/lightweight_store.js");
 const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
@@ -92,7 +92,7 @@ function formatTimeLeft(arg) {
   return items.join(" ");
 }
 let flag2 = false;
-export function startSchedulerEngine(sock) {
+function startSchedulerEngine(sock) {
   if (flag2) {
     return;
   }
@@ -137,8 +137,8 @@ export function startSchedulerEngine(sock) {
     }
   }, 10000);
 }
-export { loadSchedules, saveSchedules, generateId, parseTime, formatTimeLeft };
-export default {
+
+module.exports = {
   command: "schedule",
   aliases: ["sched", "remind", "remindme"],
   category: "utility",
@@ -220,3 +220,9 @@ export default {
     );
   },
 };
+module.exports.startSchedulerEngine = startSchedulerEngine;
+module.exports.loadSchedules = loadSchedules;
+module.exports.saveSchedules = saveSchedules;
+module.exports.generateId = generateId;
+module.exports.parseTime = parseTime;
+module.exports.formatTimeLeft = formatTimeLeft;

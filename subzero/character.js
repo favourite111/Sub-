@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-import { channelInfo } from "../lib/messageConfig.js";
+const { channelInfo } = require("../lib/messageConfig.js");
 const callback = (arg) => {
   if (!arg) {
     return null;
@@ -66,7 +66,7 @@ const items = [
   "Versatile",
   "Wise",
 ];
-export default {
+module.exports = {
   command: "character",
   aliases: ["personality", "traits"],
   category: "group",

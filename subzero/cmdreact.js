@@ -1,11 +1,11 @@
 // Powered by Mr Frank
-import { setCommandReactState } from "../lib/reactions.js";
+const { setCommandReactState } = require("../lib/reactions.js");
 const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
 const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
-export default {
+module.exports = {
   command: "cmdreact",
   aliases: ["creact", "commandreact"],
   category: "owner",

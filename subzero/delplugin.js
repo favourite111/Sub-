@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import { join } from "path";
-import { unlinkSync, readdirSync } from "fs";
-export default {
+const { join } = require("path");
+const { unlinkSync, readdirSync } = require("fs");
+module.exports = {
   command: "delplugin",
   aliases: ["deleteplugin", "rmplugin"],
   category: "owner",

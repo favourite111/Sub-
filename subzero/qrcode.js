@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import qrcode from "qrcode";
-export default {
+const qrcode = require("qrcode");
+module.exports = {
   command: "qrcode",
   aliases: ["qr"],
   category: "tools",

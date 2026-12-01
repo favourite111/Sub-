@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import config from "../config.js";
-import axios from "axios";
+const config = require("../config.js");
+const axios = require("axios");
 const text = "https://apis.prexzyvilla.site/random/anime/";
 const items = [
   "akiyama",
@@ -173,4 +173,4 @@ const options = {
     await sock.sendMessage(chatId, content, sendOptions);
   },
 };
-export default [...items.map(sendHelper), options];
+module.exports = [...items.map(sendHelper), options];

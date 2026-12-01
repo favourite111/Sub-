@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import axios from "axios";
-import { channelInfo } from "../lib/messageConfig.js";
-export default {
+const axios = require("axios");
+const { channelInfo } = require("../lib/messageConfig.js");
+module.exports = {
   command: "wasted",
   aliases: ["waste"],
   category: "group",

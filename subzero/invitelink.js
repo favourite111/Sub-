@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "invitelink",
   aliases: ["invite", "grouplink", "gclink", "revokeinvite", "resetlink"],
   category: "group",

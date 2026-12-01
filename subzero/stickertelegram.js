@@ -1,11 +1,11 @@
 // Powered by Mr Frank
 const callback = (delay) => new Promise((resolve) => setTimeout(resolve, delay));
-import fs from "fs";
-import path from "path";
-import node_webpmux from "node-webpmux";
-import crypto from "crypto";
-import { exec } from "child_process";
-export default {
+const fs = require("fs");
+const path = require("path");
+const node_webpmux = require("node-webpmux");
+const crypto = require("crypto");
+const { exec } = require("child_process");
+module.exports = {
   command: "tgstk",
   aliases: ["telegram", "tgsticker"],
   category: "stickers",

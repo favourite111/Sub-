@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-import axios from "axios";
+const axios = require("axios");
 const items = [
   (arg) => "https://stable.stacktoy.workers.dev/?apikey=Suhail&prompt=" + encodeURIComponent(arg),
   (arg) => "https://dalle.stacktoy.workers.dev/?apikey=Suhail&prompt=" + encodeURIComponent(arg),
@@ -38,7 +38,7 @@ const callback2 = (arg) => {
     .slice(0, Math.floor(Math.random() * 2) + 3);
   return arg + ", " + sliceResult.join(", ");
 };
-export default {
+module.exports = {
   command: "dalle",
   aliases: ["aiimage", "draw", "genimage"],
   category: "ai",

@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import simple_git from "simple-git";
-export default {
+const simple_git = require("simple-git");
+module.exports = {
   command: "gitinfo",
   aliases: ["infogit"],
   category: "owner",

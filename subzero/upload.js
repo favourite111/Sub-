@@ -1,12 +1,12 @@
 // Powered by Mr Frank
-import { downloadMediaMessage } from "@whiskeysockets/baileys";
-import axios from "axios";
-import form_data from "form-data";
-import fs_extra from "fs-extra";
-import path from "path";
-import os from "os";
-import config from "../config.js";
-import { sendButtons } from "../lib/buttons.js";
+const { downloadMediaMessage } = require("@whiskeysockets/baileys");
+const axios = require("axios");
+const form_data = require("form-data");
+const fs_extra = require("fs-extra");
+const path = require("path");
+const os = require("os");
+const config = require("../config.js");
+const { sendButtons } = require("../lib/buttons.js");
 const footer = config.footer;
 const text = "https://i.postimg.cc/XNTmcqZ3/subzero-menu.png";
 const options = {
@@ -69,7 +69,7 @@ function fileHelper(filePath) {
     }
   }
 }
-export default {
+module.exports = {
   command: "cdn",
   aliases: ["upload", "cdnup", "cdn-upload"],
   category: "utility",

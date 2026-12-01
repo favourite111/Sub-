@@ -1,10 +1,10 @@
 // Powered by Mr Frank
-import { downloadMediaMessage } from "@whiskeysockets/baileys";
-import axios from "axios";
-import form_data from "form-data";
-import { fileTypeFromBuffer } from "file-type";
-import { sendButtons } from "../lib/buttons.js";
-import config from "../config.js";
+const { downloadMediaMessage } = require("@whiskeysockets/baileys");
+const axios = require("axios");
+const form_data = require("form-data");
+const { fromBuffer: fileTypeFromBuffer } = require("file-type");
+const { sendButtons } = require("../lib/buttons.js");
+const config = require("../config.js");
 async function fn(arg, arg2) {
   const options = {
     logger: arg2.logger,
@@ -29,7 +29,7 @@ function fn2(arg) {
   };
   return pollMessage;
 }
-export default {
+module.exports = {
   command: "tourl",
   aliases: ["mediaurl", "geturl"],
   category: "tools",

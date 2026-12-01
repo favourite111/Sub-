@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import axios from "axios";
-export default {
+const axios = require("axios");
+module.exports = {
   command: "quote2",
   aliases: ["quotes2", "randomquote"],
   category: "quotes",

@@ -30,7 +30,7 @@ const items = [
   "You're like a cloud of mosquitoes—just irritating.",
   "You bring people together... to talk about how annoying you are.",
 ];
-export default {
+module.exports = {
   command: "insult",
   aliases: ["roast", "mock"],
   category: "group",

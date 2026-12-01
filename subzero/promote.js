@@ -40,7 +40,7 @@ async function sendHelper(sock, arg, args, arg2) {
     console.error("Error handling promotion event:", err);
   }
 }
-export default {
+module.exports = {
   command: "promote",
   aliases: ["admin"],
   category: "admin",

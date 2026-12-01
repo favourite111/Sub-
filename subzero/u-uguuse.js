@@ -1,9 +1,9 @@
 // Powered by Mr Frank
-import { downloadContentFromMessage } from "@whiskeysockets/baileys";
-import fs from "fs";
-import path from "path";
-import { uploadToUguu } from "../lib/uploaders.js";
-export default {
+const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
+const fs = require("fs");
+const path = require("path");
+const { uploadToUguu } = require("../lib/uploaders.js");
+module.exports = {
   command: "uguu",
   aliases: ["ug", "uguuse"],
   category: "upload",

@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import { uploadImage } from "../lib/uploadImage.js";
-import { downloadContentFromMessage } from "@whiskeysockets/baileys";
+const { uploadImage } = require("../lib/uploadImage.js");
+const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
 async function fn(arg, arg2) {
   const stream = await downloadContentFromMessage(arg, arg2);
   let buffer = Buffer.alloc(0);
@@ -9,7 +9,7 @@ async function fn(arg, arg2) {
   }
   return buffer;
 }
-export default {
+module.exports = {
   command: "length",
   aliases: ["filelength", "resize"],
   category: "tools",

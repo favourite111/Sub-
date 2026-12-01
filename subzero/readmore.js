@@ -1,7 +1,7 @@
 // Powered by Mr Frank
 const fromCharCodeResult = String.fromCharCode(8206);
 const repeatResult = fromCharCodeResult.repeat(4001);
-export default {
+module.exports = {
   command: "readmore",
   aliases: ["rmadd", "readadd"],
   category: "tools",

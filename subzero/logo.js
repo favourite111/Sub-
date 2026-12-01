@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import config from "../config.js";
-import axios from "axios";
+const config = require("../config.js");
+const axios = require("axios");
 const text = "https://apis.prexzyvilla.site";
 async function sendHelper(sock, arg, quoted, arg2, caption, arg3) {
   try {
@@ -379,4 +379,4 @@ const options = {
     await sock.sendMessage(chatId, options2);
   },
 };
-export default [...items, options];
+module.exports = [...items, options];

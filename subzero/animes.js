@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-import axios from "axios";
+const axios = require("axios");
 const items = [
   "akira",
   "akiyama",
@@ -42,7 +42,7 @@ function mathHelper(slice, arg = 1) {
 }
 const text =
   "🎀 *Animes Menu* 🎀\n\n• *akira*\n• *akiyama*\n• *anna*\n• *asuna*\n• *ayuzawa*\n• *boruto*\n• *chiho*\n• *chitoge*\n• *deidara*\n• *erza*\n• *elaina*\n• *eba*\n• *emilia*\n• *hestia*\n• *hinata*\n• *inori*\n• *isuzu*\n• *itachi*\n• *itori*\n• *kaga*\n• *kagura*\n• *kaori*\n• *keneki*\n• *kotori*\n• *kurumi*\n• *madara*\n• *mikasa*\n• *miku*\n• *minato*\n• *naruto*\n• *nezuko*\n• *sagiri*\n• *sasuke*\n• *sakura*\n\n📌 *Usage:*\n.animes <name>\nExample: *.animes naruto*";
-export default {
+module.exports = {
   command: "animes",
   aliases: ["animeimg", "animepic"],
   category: "menu",

@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "tagnotadmin",
   aliases: ["tagmembers", "tagnon"],
   category: "admin",

@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import { downloadContentFromMessage } from "@whiskeysockets/baileys";
-import fs from "fs";
-import path from "path";
+const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
+const fs = require("fs");
+const path = require("path");
 async function fileHelper(arg, extension) {
   const stream = await downloadContentFromMessage(arg, extension);
   let fromResult = Buffer.from([]);
@@ -12,7 +12,7 @@ async function fileHelper(arg, extension) {
   fs.writeFileSync(joinedPath, fromResult);
   return joinedPath;
 }
-export default {
+module.exports = {
   command: "tag",
   aliases: ["tagall", "hidetag"],
   category: "admin",

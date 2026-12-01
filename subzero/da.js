@@ -1,10 +1,10 @@
 // Powered by Mr Frank
-import { zeemoMp3 } from "../lib/youtube-dl.js";
-import axios from "axios";
-import config from "../config.js";
+const { zeemoMp3 } = require("../lib/youtube-dl.js");
+const axios = require("axios");
+const config = require("../config.js");
 const footer = config.footer;
 const text = "https://i.postimg.cc/XNTmcqZ3/subzero-menu.png";
-export default {
+module.exports = {
   command: "play2",
   aliases: ["ytaudio", "song2", "mp3"],
   category: "download",

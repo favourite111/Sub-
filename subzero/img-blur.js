@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import { downloadMediaMessage } from "@whiskeysockets/baileys";
-import sharp from "sharp";
-export default {
+const { downloadMediaMessage } = require("@whiskeysockets/baileys");
+const sharp = require("sharp");
+module.exports = {
   command: "blur",
   aliases: ["blurimg", "blurpic"],
   category: "tools",

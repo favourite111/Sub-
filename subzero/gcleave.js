@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "gcleave",
   aliases: ["leavegroup", "groupleave", "leavegc"],
   category: "owner",

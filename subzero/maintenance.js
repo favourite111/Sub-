@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import commandHandler from "../lib/commandHandler.js";
+const commandHandler = require("../lib/commandHandler.js");
 let value = null;
-export default {
+module.exports = {
   command: "maintenance",
   aliases: ["mtnc", "lockdown"],
   category: "owner",

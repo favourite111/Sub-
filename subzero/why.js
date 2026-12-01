@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-import axios from "axios";
+const axios = require("axios");
 async function timeHelper(arg, arg2 = 3, delay = 2000) {
   let count = 0;
   while (count < arg2) {
@@ -16,7 +16,7 @@ async function timeHelper(arg, arg2 = 3, delay = 2000) {
     }
   }
 }
-export default {
+module.exports = {
   command: "why",
   aliases: ["whyme", "question"],
   category: "fun",

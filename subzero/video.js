@@ -1,10 +1,9 @@
 // Powered by Mr Frank
-import axios from "axios";
-import yt_search from "yt-search";
-import config from "../config.js";
-import { isButtonMode } from "../lib/buttons.js";
-import { createRequire } from "module";
-const createRequireResult = createRequire(import.meta.url);
+const axios = require("axios");
+const yt_search = require("yt-search");
+const config = require("../config.js");
+const { isButtonMode } = require("../lib/buttons.js");
+const createRequireResult = require;
 const text = "https://api.giftedtech.co.ke/api/download/ytmp4";
 const text2 = "gifted";
 const footer = config.footer;
@@ -46,7 +45,7 @@ function parseHelper(message) {
   } catch {}
   return null;
 }
-export default {
+module.exports = {
   command: "video",
   aliases: ["ytvideo", "mp4", "ytmp4"],
   category: "download",

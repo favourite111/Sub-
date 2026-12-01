@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-import axios from "axios";
+const axios = require("axios");
 const text = "https://api.alquran.cloud/v1";
 const options = {
   1: "Al-Fatihah",
@@ -117,7 +117,7 @@ const options = {
   113: "Al-Falaq",
   114: "An-Nas",
 };
-export default {
+module.exports = {
   command: "quran",
   aliases: ["quranverse", "ayah", "surah"],
   category: "info",

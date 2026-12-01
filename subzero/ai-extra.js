@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-import config from "../config.js";
+const config = require("../config.js");
 const text = "https://apis.prexzyvilla.site/ai";
 async function fn(arg, arg2) {
   const response = await fetch(text + "/" + arg + "?text=" + encodeURIComponent(arg2));
@@ -93,7 +93,7 @@ function sendHelper({ command, aliases = [], endpoint, emoji, label }) {
     },
   };
 }
-export default [
+module.exports = [
   sendHelper({
     command: "grok",
     aliases: ["grok-ai"],

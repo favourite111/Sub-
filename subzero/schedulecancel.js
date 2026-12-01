@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import { loadSchedules, saveSchedules } from "./schedule.js";
-export default {
+const { loadSchedules, saveSchedules } = require("./schedule.js");
+module.exports = {
   command: "schedulecancel",
   aliases: ["schedcancel", "cancelschedule", "unschedule"],
   category: "utility",

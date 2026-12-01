@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "itunes",
   aliases: ["song", "music", "track"],
   category: "info",

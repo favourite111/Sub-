@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "uptime",
   aliases: ["runtime"],
   category: "general",
@@ -8,7 +8,7 @@ export default {
   isPrefixless: true,
   async handler(sock, key) {
     const remoteJid = key.key.remoteJid;
-    const value = (await import("../lib/commandHandler.js")).default;
+    const value = require("../lib/commandHandler.js");
     const number = process.uptime() * 1000;
     const callback = (arg) => {
       const number2 = Math.floor(arg / 1000) % 60;
@@ -31,7 +31,7 @@ export default {
     const value2 = new Date(Date.now() - number).toLocaleString();
     const formatted = (process.memoryUsage().rss / 1024 / 1024).toFixed(1);
     const size = value.commands.size;
-    const value3 = (await import("../config.js")).default;
+    const value3 = require("../config.js");
     const value4 =
       "🤖 *" +
       value3.botName +

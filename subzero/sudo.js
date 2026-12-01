@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import { addSudo, removeSudo, getSudoList } from "../lib/index.js";
-import isOwner from "../lib/isOwner.js";
-import { cleanJid } from "../lib/isOwner.js";
+const { addSudo, removeSudo, getSudoList } = require("../lib/index.js");
+const isOwner = require("../lib/isOwner.js");
+const { cleanJid } = require("../lib/isOwner.js");
 function fn(message, args) {
   if (message.message?.extendedTextMessage?.contextInfo?.mentionedJid?.[0]) {
     return message.message.extendedTextMessage.contextInfo.mentionedJid[0];
@@ -16,7 +16,7 @@ function fn(message, args) {
   }
   return null;
 }
-export default {
+module.exports = {
   command: "sudo",
   aliases: [],
   category: "owner",

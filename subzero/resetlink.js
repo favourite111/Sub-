@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "resetlink",
   aliases: ["revoke", "newlink"],
   category: "admin",

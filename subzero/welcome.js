@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import { handleWelcome } from "../lib/welcome.js";
-import { isWelcomeOn, getWelcome } from "../lib/index.js";
-export default {
+const { handleWelcome } = require("../lib/welcome.js");
+const { isWelcomeOn, getWelcome } = require("../lib/index.js");
+module.exports = {
   command: "welcome",
   aliases: ["setwelcome"],
   category: "admin",
@@ -151,4 +151,4 @@ async function handleJoinEvent(sock, chatId, arg) {
     }
   }
 }
-export { handleJoinEvent };
+module.exports.handleJoinEvent = handleJoinEvent;

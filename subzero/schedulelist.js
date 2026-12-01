@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import { loadSchedules, formatTimeLeft } from "./schedule.js";
-export default {
+const { loadSchedules, formatTimeLeft } = require("./schedule.js");
+module.exports = {
   command: "schedulelist",
   aliases: ["schedlist", "schedules", "reminders"],
   category: "utility",

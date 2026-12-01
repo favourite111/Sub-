@@ -1,8 +1,8 @@
 // Powered by Mr Frank
-import axios from "axios";
-import { sendButtons } from "../lib/buttons.js";
-import config from "../config.js";
-export default {
+const axios = require("axios");
+const { sendButtons } = require("../lib/buttons.js");
+const config = require("../config.js");
+module.exports = {
   command: "tiktok",
   aliases: ["tt", "ttdl", "tiktokdl"],
   category: "download",

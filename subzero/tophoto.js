@@ -1,8 +1,8 @@
 // Powered by Mr Frank
-import { downloadMediaMessage } from "@whiskeysockets/baileys";
-import config from "../config.js";
+const { downloadMediaMessage } = require("@whiskeysockets/baileys");
+const config = require("../config.js");
 const footer = config.footer;
-export default {
+module.exports = {
   command: "tophoto",
   aliases: ["sticker2img", "stoimg", "s2i", "stickertoimage", "toimg"],
   category: "sticker",

@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import { handleGoodbye } from "../lib/welcome.js";
-import { isGoodByeOn, getGoodbye } from "../lib/index.js";
+const { handleGoodbye } = require("../lib/welcome.js");
+const { isGoodByeOn, getGoodbye } = require("../lib/index.js");
 async function sendHelper(sock, chatId, arg) {
   const isGoodByeOnResult = await isGoodByeOn(chatId);
   if (!isGoodByeOnResult) {
@@ -90,7 +90,7 @@ async function sendHelper(sock, chatId, arg) {
     }
   }
 }
-export default {
+module.exports = {
   command: "goodbye",
   aliases: ["bye", "leave"],
   category: "admin",

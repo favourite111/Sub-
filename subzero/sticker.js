@@ -1,13 +1,13 @@
 // Powered by Mr Frank
-import { downloadMediaMessage } from "@whiskeysockets/baileys";
-import config from "../config.js";
-import fluent_ffmpeg from "fluent-ffmpeg";
-import ffmpeg from "@ffmpeg-installer/ffmpeg";
-import fs_extra from "fs-extra";
-import path from "path";
-import crypto from "crypto";
-import node_webpmux from "node-webpmux";
-import pino from "pino";
+const { downloadMediaMessage } = require("@whiskeysockets/baileys");
+const config = require("../config.js");
+const fluent_ffmpeg = require("fluent-ffmpeg");
+const ffmpeg = require("@ffmpeg-installer/ffmpeg");
+const fs_extra = require("fs-extra");
+const path = require("path");
+const crypto = require("crypto");
+const node_webpmux = require("node-webpmux");
+const pino = require("pino");
 fluent_ffmpeg.setFfmpegPath(ffmpeg.path);
 const footer = config.footer;
 const joinedPath = path.join(process.cwd(), "temp");
@@ -83,7 +83,7 @@ async function fn(arg, arg2, arg3) {
     return arg;
   }
 }
-export default {
+module.exports = {
   command: "sticker",
   aliases: ["s", "stkr", "stickergif"],
   category: "sticker",

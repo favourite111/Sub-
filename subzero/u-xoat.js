@@ -1,9 +1,9 @@
 // Powered by Mr Frank
-import { downloadContentFromMessage } from "@whiskeysockets/baileys";
-import fs from "fs";
-import path from "path";
-import { uploadToX0 } from "../lib/uploaders.js";
-export default {
+const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
+const fs = require("fs");
+const path = require("path");
+const { uploadToX0 } = require("../lib/uploaders.js");
+module.exports = {
   command: "xoat",
   aliases: ["xo", "x0at", "x0"],
   category: "upload",

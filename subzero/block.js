@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-import config from "../config.js";
+const config = require("../config.js");
 const footer = config.footer;
 const text = "https://i.postimg.cc/XNTmcqZ3/subzero-menu.png";
 function fn(split) {
@@ -19,7 +19,7 @@ function fn(split) {
   }
   return null;
 }
-export default {
+module.exports = {
   command: "block",
   aliases: ["blockuser", "banuser"],
   category: "moderation",

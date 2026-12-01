@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import { igdl } from "ruhend-scraper";
-import config from "../config.js";
-import { sendButtons } from "../lib/buttons.js";
+const { igdl } = require("ruhend-scraper");
+const config = require("../config.js");
+const { sendButtons } = require("../lib/buttons.js");
 const set = new Set();
 function listHelper(filter = []) {
   const set2 = new Set();
@@ -13,7 +13,7 @@ function listHelper(filter = []) {
     return true;
   });
 }
-export default {
+module.exports = {
   command: "instagram",
   aliases: ["ig", "igdl", "insta"],
   category: "download",

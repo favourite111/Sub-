@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-import config from "../config.js";
+const config = require("../config.js");
 const items = [
   {
     command: "stupidcheck",
@@ -96,7 +96,7 @@ function mathHelper(arg) {
   const number = Math.round(arg / 10);
   return "█".repeat(number) + "░".repeat(10 - number);
 }
-export default items.map(({ command, aliases, emoji, label }) => ({
+module.exports = items.map(({ command, aliases, emoji, label }) => ({
   command,
   aliases,
   category: "fun",

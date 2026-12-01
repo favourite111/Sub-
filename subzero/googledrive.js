@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import axios from "axios";
-import config from "../config.js";
+const axios = require("axios");
+const config = require("../config.js");
 const text = "https://api.princetechn.com/api/download/gdrivedl";
 const text2 = "prince";
 const footer = config.footer;
@@ -88,7 +88,7 @@ const callback4 = (arg) => {
   };
   return options[arg] || "application/octet-stream";
 };
-export default {
+module.exports = {
   command: "gdrive",
   aliases: ["gd", "googledrive", "gdl"],
   category: "download",

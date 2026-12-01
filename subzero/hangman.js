@@ -63,7 +63,7 @@ function sendHelper(sock, arg, search) {
     }
   }
 }
-export default {
+module.exports = {
   command: "hangman",
   aliases: ["hang", "hm"],
   category: "games",

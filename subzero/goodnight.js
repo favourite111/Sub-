@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "goodnight",
   aliases: ["gn", "night"],
   category: "quotes",

@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import lightweightStore from "../lib/lightweight_store.js";
-import config from "../config.js";
-export default {
+const lightweightStore = require("../lib/lightweight_store.js");
+const config = require("../config.js");
+module.exports = {
   command: "setprefix",
   aliases: ["prefix", "changeprefix"],
   category: "owner",

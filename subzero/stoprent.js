@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import lightweightStore from "../lib/lightweight_store.js";
-import fs from "fs";
-import path from "path";
+const lightweightStore = require("../lib/lightweight_store.js");
+const fs = require("fs");
+const path = require("path");
 const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
@@ -40,7 +40,7 @@ async function fn() {
     await fileHelper(value2);
   }
 }
-export default {
+module.exports = {
   command: "stoprent",
   aliases: ["stopclone", "delrent"],
   category: "owner",

@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-import lightweightStore from "../lib/lightweight_store.js";
+const lightweightStore = require("../lib/lightweight_store.js");
 const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
@@ -21,7 +21,7 @@ async function fn2(arg, arg2) {
     options[arg] = arg2;
   }
 }
-export default {
+module.exports = {
   command: "notes",
   aliases: ["note"],
   category: "menu",

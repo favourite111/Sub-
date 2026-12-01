@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import fs from "fs";
-import path from "path";
-import isOwner from "../lib/isOwner.js";
+const fs = require("fs");
+const path = require("path");
+const isOwner = require("../lib/isOwner.js");
 function fileHelper(filePath) {
   try {
     if (!fs.existsSync(filePath)) {
@@ -55,7 +55,7 @@ async function listHelper() {
   };
   return options;
 }
-export default {
+module.exports = {
   command: "cleartmp",
   aliases: ["cleartemp", "tmpclear"],
   category: "owner",

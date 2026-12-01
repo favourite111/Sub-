@@ -16,10 +16,10 @@ echo "📦 Installing system dependencies..."
 apt-get update -qq
 apt-get install -y curl git ffmpeg libvips-dev build-essential libwebp-dev
 
-# Install Node.js 20
-if ! command -v node &> /dev/null || [ "$(node -v | cut -d'.' -f1 | tr -d 'v')" -lt 20 ]; then
-  echo "📦 Installing Node.js 20..."
-  curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
+# Install Node.js 22 (require(esm) support — needed for the ESM-only Baileys dependency)
+if ! command -v node &> /dev/null || [ "$(node -v | cut -d'.' -f1 | tr -d 'v')" -lt 22 ]; then
+  echo "📦 Installing Node.js 22..."
+  curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
   apt-get install -y nodejs
 fi
 
@@ -33,10 +33,6 @@ cd /root/MEGA-MDX
 # Install npm packages
 echo "📦 Installing npm packages..."
 npm install --legacy-peer-deps
-
-# Build
-echo "🔨 Building..."
-npm run build
 
 # Setup data
 echo "📁 Setting up data files..."

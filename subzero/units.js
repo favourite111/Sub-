@@ -462,7 +462,7 @@ function mathHelper(arg) {
   const replaced = arg.toPrecision(8).replace(/\.?0+$/, "");
   return replaced;
 }
-export default {
+module.exports = {
   command: "units",
   aliases: ["convert", "conv", "unit"],
   category: "utility",

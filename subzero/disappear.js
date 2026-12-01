@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import isAdmin from "../lib/isAdmin.js";
-export default {
+const isAdmin = require("../lib/isAdmin.js");
+module.exports = {
   command: "disappear",
   aliases: ["ephemeral", "disappearing", "vanish"],
   category: "admin",

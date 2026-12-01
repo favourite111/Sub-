@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "meme",
   aliases: ["cheems", "memes"],
   category: "fun",

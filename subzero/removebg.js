@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import axios from "axios";
-import form_data from "form-data";
-import { downloadContentFromMessage } from "@whiskeysockets/baileys";
+const axios = require("axios");
+const form_data = require("form-data");
+const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
 async function fn(message) {
   const quotedMessage = message.message?.extendedTextMessage?.contextInfo?.quotedMessage;
   const imageMessage = quotedMessage?.imageMessage || message.message?.imageMessage;
@@ -15,7 +15,7 @@ async function fn(message) {
   }
   return Buffer.concat(items);
 }
-export default {
+module.exports = {
   command: "removebg",
   aliases: ["rmbg", "bgremove"],
   category: "tools",

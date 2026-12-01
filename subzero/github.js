@@ -1,12 +1,12 @@
 // Powered by Mr Frank
-import moment_timezone from "moment-timezone";
-import fs from "fs";
-import path from "path";
-import config from "../config.js";
-import { sendButtons } from "../lib/buttons.js";
+const moment_timezone = require("moment-timezone");
+const fs = require("fs");
+const path = require("path");
+const config = require("../config.js");
+const { sendButtons } = require("../lib/buttons.js");
 const footer = config.footer;
 const text = "https://i.postimg.cc/XNTmcqZ3/subzero-menu.png";
-export default {
+module.exports = {
   command: "script",
   aliases: ["repo", "sc", "github"],
   category: "info",

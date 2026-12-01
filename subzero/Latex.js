@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import axios from "axios";
-import config from "../config.js";
+const axios = require("axios");
+const config = require("../config.js");
 const footer = config.footer;
 const text = "https://i.postimg.cc/XNTmcqZ3/subzero-menu.png";
 const value = config.prefixes[0];
@@ -62,7 +62,7 @@ function fn2() {
     math: "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n\\section*{Math Examples}\nInline math: $E = mc^2$\n\nDisplay math:\n\\[\n\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}\n\\]\n\nEquation with numbering:\n\\begin{equation}\n\\sum_{n=1}^{\\infty} \\frac{1}{n^2} = \\frac{\\pi^2}{6}\n\\end{equation}\n\\end{document}",
   };
 }
-export default {
+module.exports = {
   command: "tex",
   aliases: ["latex", "texcompile", "texcomp"],
   category: "tools",
@@ -217,7 +217,7 @@ export default {
     }
   },
 };
-export const texhelp = {
+const texhelp = {
   command: "texhelp",
   aliases: ["latexhelp", "texguide"],
   category: "tools",
@@ -260,3 +260,4 @@ setInterval(() => {
   }
 }, 600000);
 console.log("✅ LaTeX compiler plugin loaded successfully");
+module.exports.texhelp = texhelp;

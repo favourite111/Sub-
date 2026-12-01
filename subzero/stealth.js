@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import lightweightStore from "../lib/lightweight_store.js";
-export default {
+const lightweightStore = require("../lib/lightweight_store.js");
+module.exports = {
   command: "stealth",
   aliases: ["alwaysonline", "stealthmode"],
   category: "owner",

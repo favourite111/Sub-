@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import fs from "fs";
-import lightweightStore from "../lib/lightweight_store.js";
+const fs = require("fs");
+const lightweightStore = require("../lib/lightweight_store.js");
 const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
@@ -34,7 +34,7 @@ async function isUserBanned(search) {
   const getBannedUsersResult = await getBannedUsers();
   return getBannedUsersResult.includes(search);
 }
-export default {
+module.exports = {
   command: "ban",
   aliases: ["out", "banr"],
   category: "admin",
@@ -123,6 +123,6 @@ export default {
     }
   },
 };
-export { getBannedUsers };
-export { saveBannedUsers };
-export { isUserBanned };
+module.exports.getBannedUsers = getBannedUsers;
+module.exports.saveBannedUsers = saveBannedUsers;
+module.exports.isUserBanned = isUserBanned;

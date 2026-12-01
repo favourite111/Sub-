@@ -1,9 +1,9 @@
 // Powered by Mr Frank
-import fs from "fs";
-import path from "path";
-import isOwner from "../lib/isOwner.js";
-import { channelInfo } from "../lib/messageConfig.js";
-export default {
+const fs = require("fs");
+const path = require("path");
+const isOwner = require("../lib/isOwner.js");
+const { channelInfo } = require("../lib/messageConfig.js");
+module.exports = {
   command: "clearsession",
   aliases: ["clearses", "csession"],
   category: "owner",

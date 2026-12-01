@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "truth",
   aliases: ["truthdare"],
   category: "games",

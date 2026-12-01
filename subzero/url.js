@@ -1,8 +1,8 @@
 // Powered by Mr Frank
-import { downloadMediaMessage } from "@whiskeysockets/baileys";
-import fs from "fs";
-import path from "path";
-import { UploadFileUgu, TelegraPh } from "../lib/uploader.js";
+const { downloadMediaMessage } = require("@whiskeysockets/baileys");
+const fs = require("fs");
+const path = require("path");
+const { UploadFileUgu, TelegraPh } = require("../lib/uploader.js");
 async function fn(arg, arg2) {
   const options = {
     logger: arg2.logger,
@@ -46,7 +46,7 @@ function fn3(message) {
   }
   return null;
 }
-export default {
+module.exports = {
   command: "url",
   aliases: ["geturl", "mediaurl"],
   category: "tools",

@@ -1,9 +1,9 @@
 // Powered by Mr Frank
-import { downloadMediaMessage } from "@whiskeysockets/baileys";
-import { exec } from "child_process";
-import { promisify } from "util";
-import path from "path";
-import fs from "fs";
+const { downloadMediaMessage } = require("@whiskeysockets/baileys");
+const { exec } = require("child_process");
+const { promisify } = require("util");
+const path = require("path");
+const fs = require("fs");
 const promisifyResult = promisify(exec);
 function fn(message) {
   return message?.message?.extendedTextMessage?.contextInfo?.quotedMessage || null;
@@ -26,7 +26,7 @@ function fn2(arg) {
   }
   return null;
 }
-export default {
+module.exports = {
   command: "rle",
   aliases: ["compress", "decompress", "rlecompress"],
   category: "utility",

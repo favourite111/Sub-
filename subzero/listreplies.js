@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import { initConfig } from "./autoreply.js";
-export default {
+const { initConfig } = require("./autoreply.js");
+module.exports = {
   command: "listreplies",
   aliases: ["autoreplies", "replylist", "replies"],
   category: "owner",

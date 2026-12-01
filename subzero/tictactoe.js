@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import tictactoe from "../lib/tictactoe.js";
+const tictactoe = require("../lib/tictactoe.js");
 const options = {};
-export async function handleTicTacToeMove(sock, arg, split, number) {
+async function handleTicTacToeMove(sock, arg, split, number) {
   try {
     const found = Object.values(options).find(
       (item) =>
@@ -116,7 +116,7 @@ export async function handleTicTacToeMove(sock, arg, split, number) {
     console.error("Error in tictactoe move:", err);
   }
 }
-export default {
+module.exports = {
   command: "tictactoe",
   aliases: ["ttt", "xo"],
   category: "games",
@@ -233,3 +233,4 @@ export default {
   handleTicTacToeMove,
   games: options,
 };
+module.exports.handleTicTacToeMove = handleTicTacToeMove;

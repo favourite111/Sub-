@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import lightweightStore from "../lib/lightweight_store.js";
-import axios from "axios";
+const lightweightStore = require("../lib/lightweight_store.js");
+const axios = require("axios");
 const items = [
   "https://raw.githubusercontent.com/Mr Frank/Islamic-Database/main/text/random_quotes.txt",
   "https://raw.githubusercontent.com/Mr Frank/Islamic-Database/main/text/motivational_quotes.txt",
@@ -77,7 +77,7 @@ async function fn(updateProfileStatus) {
   } catch (err) {}
 }
 let value = null;
-export function startAutoBio(arg) {
+function startAutoBio(arg) {
   if (value) {
     return;
   }
@@ -93,7 +93,7 @@ function fn2() {
     value = null;
   }
 }
-export default {
+module.exports = {
   command: "setbio",
   aliases: ["autobio", "bio"],
   category: "owner",
@@ -277,3 +277,4 @@ export default {
   stopAutoBio: fn2,
   updateAutoBio: fn,
 };
+module.exports.startAutoBio = startAutoBio;

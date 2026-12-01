@@ -1,9 +1,9 @@
 // Powered by Mr Frank
-import { downloadContentFromMessage } from "@whiskeysockets/baileys";
-import config from "../config.js";
+const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
+const config = require("../config.js");
 const footer = config.footer;
 const ownerNumber = config.ownerNumber;
-export default {
+module.exports = {
   command: "vv2",
   aliases: ["viewonce2", "vvinbox", "vvsave"],
   category: "general",

@@ -1,11 +1,11 @@
 // Powered by Mr Frank
-import { downloadContentFromMessage } from "@whiskeysockets/baileys";
-import { exec } from "child_process";
-import fs from "fs";
-import path from "path";
-import { promisify } from "util";
+const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
+const { exec } = require("child_process");
+const fs = require("fs");
+const path = require("path");
+const { promisify } = require("util");
 const promisifyResult = promisify(exec);
-export default {
+module.exports = {
   command: "vnote",
   aliases: ["voicenote", "vn"],
   category: "tools",

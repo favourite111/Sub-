@@ -1,7 +1,7 @@
 // Powered by Mr Frank
 const options = {};
 const callback = (delay) => new Promise((resolve) => setTimeout(resolve, delay));
-export default {
+module.exports = {
   command: "teddy",
   aliases: [],
   category: "fun",

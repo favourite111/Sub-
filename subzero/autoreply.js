@@ -1,8 +1,8 @@
 // Powered by Mr Frank
-import fs from "fs";
-import path from "path";
-import { dataFile } from "../lib/paths.js";
-import lightweightStore from "../lib/lightweight_store.js";
+const fs = require("fs");
+const path = require("path");
+const { dataFile } = require("../lib/paths.js");
+const lightweightStore = require("../lib/lightweight_store.js");
 const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
@@ -48,7 +48,7 @@ async function saveConfig(arg) {
     fs.writeFileSync(dataFileResult, JSON.stringify(arg, null, 2));
   }
 }
-export async function handleAutoReply(sock, arg, pushName, toLowerCase) {
+async function handleAutoReply(sock, arg, pushName, toLowerCase) {
   try {
     const initConfigResult = await initConfig();
     if (!initConfigResult.enabled || !initConfigResult.replies.length) {
@@ -87,8 +87,8 @@ export async function handleAutoReply(sock, arg, pushName, toLowerCase) {
   }
   return false;
 }
-export { initConfig, saveConfig };
-export default {
+
+module.exports = {
   command: "autoreply",
   aliases: ["ar", "autorespond"],
   category: "owner",
@@ -187,3 +187,6 @@ export default {
   initConfig,
   saveConfig,
 };
+module.exports.handleAutoReply = handleAutoReply;
+module.exports.initConfig = initConfig;
+module.exports.saveConfig = saveConfig;

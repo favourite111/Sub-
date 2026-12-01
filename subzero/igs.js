@@ -1,12 +1,12 @@
 // Powered by Mr Frank
-import config from "../config.js";
-import { igdl } from "ruhend-scraper";
-import axios from "axios";
-import { exec } from "child_process";
-import fs from "fs";
-import path from "path";
-import node_webpmux from "node-webpmux";
-import crypto from "crypto";
+const config = require("../config.js");
+const { igdl } = require("ruhend-scraper");
+const axios = require("axios");
+const { exec } = require("child_process");
+const fs = require("fs");
+const path = require("path");
+const node_webpmux = require("node-webpmux");
+const crypto = require("crypto");
 async function fileHelper(length, arg, arg2) {
   const joinedPath = path.join(process.cwd(), "temp");
   if (!fs.existsSync(joinedPath)) {
@@ -289,7 +289,7 @@ async function fileHelper2(buffer, arg, arg2) {
   } catch {}
   return saveResult;
 }
-export default {
+module.exports = {
   command: "igs",
   aliases: ["igsticker", "instasticker"],
   category: "stickers",
@@ -359,7 +359,7 @@ export default {
           const url = value.url;
           const testResult = value?.type === "video" || /\.(mp4|mov|avi|mkv|webm)$/i.test(url);
           const value2 = await fn(url);
-          const { createHash } = await import("crypto");
+          const { createHash } = require("crypto");
           const digestResult = createHash("sha1").update(value2).digest("hex");
           if (set2.has(digestResult)) {
             continue;

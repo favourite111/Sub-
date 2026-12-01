@@ -1,8 +1,8 @@
 // Powered by Mr Frank
-import { spawn } from "child_process";
-import fs from "fs";
-import { writeExifVid } from "../lib/exif.js";
-export default {
+const { spawn } = require("child_process");
+const fs = require("fs");
+const { writeExifVid } = require("../lib/exif.js");
+module.exports = {
   command: "attp",
   aliases: ["texts", "textsticker"],
   category: "stickers",

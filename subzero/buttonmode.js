@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import { isButtonMode, setButtonMode } from "../lib/buttons.js";
-export default {
+const { isButtonMode, setButtonMode } = require("../lib/buttons.js");
+module.exports = {
   command: "buttonmode",
   aliases: ["buttons", "btnmode"],
   category: "owner",

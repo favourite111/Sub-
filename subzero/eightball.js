@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "8ball",
   aliases: ["eightball", "magic8ball"],
   category: "fun",

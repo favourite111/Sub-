@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import lightweightStore from "../lib/lightweight_store.js";
-import isOwner from "../lib/isOwner.js";
-import isAdmin from "../lib/isAdmin.js";
+const lightweightStore = require("../lib/lightweight_store.js");
+const isOwner = require("../lib/isOwner.js");
+const isAdmin = require("../lib/isAdmin.js");
 async function fn(arg, arg2, arg3) {
   try {
     const options = {
@@ -38,7 +38,7 @@ async function fn3(arg, arg2) {
     return false;
   }
 }
-export async function handleLinkDetection(sock, arg, key, arg2, split) {
+async function handleLinkDetection(sock, arg, key, arg2, split) {
   try {
     const value = await fn2(arg, "on");
     if (!value?.enabled) {
@@ -124,7 +124,7 @@ export async function handleLinkDetection(sock, arg, key, arg2, split) {
     console.error("Error in link detection:", err);
   }
 }
-export default {
+module.exports = {
   command: "antilink",
   aliases: ["alink", "linkblock"],
   category: "admin",
@@ -285,3 +285,4 @@ export default {
   getAntilink: fn2,
   removeAntilink: fn3,
 };
+module.exports.handleLinkDetection = handleLinkDetection;

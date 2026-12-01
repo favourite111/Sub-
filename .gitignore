@@ -4,4 +4,6 @@ data/
 session/
 auth_info_*
 *.log
+logs/
 temp/
+lib/bin/

@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import lightweightStore from "../lib/lightweight_store.js";
-import fs from "fs";
-import { dataFile } from "../lib/paths.js";
+const lightweightStore = require("../lib/lightweight_store.js");
+const fs = require("fs");
+const { dataFile } = require("../lib/paths.js");
 const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
@@ -23,7 +23,7 @@ async function fileHelper() {
     }
   }
 }
-export default {
+module.exports = {
   command: "listcmd",
   aliases: ["cmdlist"],
   category: "owner",

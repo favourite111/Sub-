@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import { setAntitag, getAntitag, removeAntitag } from "../lib/index.js";
-export async function handleTagDetection(sock, chatId, msg, split) {
+const { setAntitag, getAntitag, removeAntitag } = require("../lib/index.js");
+async function handleTagDetection(sock, chatId, msg, split) {
   try {
     const getAntitagResult = await getAntitag(chatId, "on");
     if (!getAntitagResult || !getAntitagResult.enabled) {
@@ -79,7 +79,7 @@ export async function handleTagDetection(sock, chatId, msg, split) {
     console.error("Error in tag detection:", err);
   }
 }
-export default {
+module.exports = {
   command: "antitag",
   aliases: ["at", "tagblock"],
   category: "admin",
@@ -235,3 +235,4 @@ export default {
   },
   handleTagDetection,
 };
+module.exports.handleTagDetection = handleTagDetection;

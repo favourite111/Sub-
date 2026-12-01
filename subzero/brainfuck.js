@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "brainfuck",
   aliases: ["bfcode", "obfuscate"],
   category: "tools",

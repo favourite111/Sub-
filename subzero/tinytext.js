@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "smallcaps",
   aliases: ["tinytext", "mini"],
   category: "tools",

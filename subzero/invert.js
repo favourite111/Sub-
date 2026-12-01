@@ -1,10 +1,10 @@
 // Powered by Mr Frank
-import axios from "axios";
-import form_data from "form-data";
-import fs from "fs";
-import path from "path";
-import { downloadContentFromMessage } from "@whiskeysockets/baileys";
-export default {
+const axios = require("axios");
+const form_data = require("form-data");
+const fs = require("fs");
+const path = require("path");
+const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
+module.exports = {
   command: "invert",
   aliases: ["negative"],
   category: "tools",
@@ -66,7 +66,7 @@ export default {
         image: options2,
       };
       options3.caption =
-        "🤍 *Inverted Image*\n\n> " + (await import("../config.js")).default.footer;
+        "🤍 *Inverted Image*\n\n> " + require("../config.js").footer;
       const sendOptions = {
         quoted: msg,
       };

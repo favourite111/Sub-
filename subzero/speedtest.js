@@ -1,8 +1,8 @@
 // Powered by Mr Frank
-import { exec } from "child_process";
-import { promisify } from "util";
+const { exec } = require("child_process");
+const { promisify } = require("util");
 const promisifyResult = promisify(exec);
-export default {
+module.exports = {
   command: "speedtest",
   aliases: ["speed", "netspeed"],
   category: "utility",

@@ -1,9 +1,9 @@
 // Powered by Mr Frank
-import { downloadContentFromMessage } from "@whiskeysockets/baileys";
-import fs from "fs";
-import path from "path";
-import { uploadToPomf2 } from "../lib/uploaders.js";
-export default {
+const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
+const fs = require("fs");
+const path = require("path");
+const { uploadToPomf2 } = require("../lib/uploaders.js");
+module.exports = {
   command: "pomf",
   aliases: ["lain"],
   category: "upload",

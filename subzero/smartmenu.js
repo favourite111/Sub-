@@ -1,8 +1,8 @@
 // Powered by Mr Frank
-import config from "../config.js";
-import commandHandler from "../lib/commandHandler.js";
-import fs from "fs";
-import path from "path";
+const config = require("../config.js");
+const commandHandler = require("../lib/commandHandler.js");
+const fs = require("fs");
+const path = require("path");
 const items = ["✨", "🌟", "⭐", "💫", "🎯", "🎨", "🎪", "🎭"];
 const items2 = ["✅", "🟢", "💚", "✔️", "☑️"];
 const items3 = ["❌", "🔴", "⛔", "🚫", "❎"];
@@ -47,7 +47,7 @@ function fn2() {
   const options22 = options2;
   return date.toLocaleTimeString("en-US", options22);
 }
-export default {
+module.exports = {
   command: "smenu",
   aliases: ["shelp", "smart", "help2"],
   category: "general",

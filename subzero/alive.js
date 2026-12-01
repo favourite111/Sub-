@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import os from "os";
-import process from "process";
-export default {
+const os = require("os");
+const process = require("process");
+module.exports = {
   command: "alive",
   aliases: ["status", "bot"],
   category: "general",

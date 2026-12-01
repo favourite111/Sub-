@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "reload",
   aliases: ["refresh", "reloadsubzero"],
   category: "owner",
@@ -8,7 +8,7 @@ export default {
   ownerOnly: true,
   async handler(sock, key, arg) {
     const remoteJid = key.key.remoteJid;
-    const value = (await import("../lib/commandHandler.js")).default;
+    const value = require("../lib/commandHandler.js");
     try {
       const now = Date.now();
       value.reloadCommands();

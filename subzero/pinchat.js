@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "pinchat",
   aliases: ["pin", "unpin", "unpinchat"],
   category: "owner",

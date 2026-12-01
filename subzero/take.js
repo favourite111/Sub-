@@ -1,8 +1,8 @@
 // Powered by Mr Frank
-import { downloadMediaMessage } from "@whiskeysockets/baileys";
-import node_webpmux from "node-webpmux";
-import crypto from "crypto";
-export default {
+const { downloadMediaMessage } = require("@whiskeysockets/baileys");
+const node_webpmux = require("node-webpmux");
+const crypto = require("crypto");
+module.exports = {
   command: "take",
   aliases: ["steal", "wm"],
   category: "stickers",

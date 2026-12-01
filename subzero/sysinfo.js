@@ -1,9 +1,9 @@
 // Powered by Mr Frank
-import { exec } from "child_process";
-import { promisify } from "util";
-import os from "os";
+const { exec } = require("child_process");
+const { promisify } = require("util");
+const os = require("os");
 const promisifyResult = promisify(exec);
-export default {
+module.exports = {
   command: "sysinfo",
   aliases: ["system", "serverstats", "serverinfo"],
   category: "owner",

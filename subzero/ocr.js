@@ -1,8 +1,8 @@
 // Powered by Mr Frank
-import axios from "axios";
-import form_data from "form-data";
-import { proto, downloadContentFromMessage } from "@whiskeysockets/baileys";
-import config from "../config.js";
+const axios = require("axios");
+const form_data = require("form-data");
+const { proto, downloadContentFromMessage } = require("@whiskeysockets/baileys");
+const config = require("../config.js");
 const footer = config.footer;
 const text = process.env.OCR_API_KEY || "K81241004488957";
 const text2 = "https://i.postimg.cc/XNTmcqZ3/subzero-menu.png";
@@ -48,7 +48,7 @@ async function sendHelper(sock, arg, arg2) {
   const options42 = options4;
   await sock.relayMessage(arg, options42, {});
 }
-export default {
+module.exports = {
   command: "ocr",
   aliases: ["readtext", "extracttext", "scanimage"],
   category: "tools",

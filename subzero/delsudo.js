@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import { removeSudo } from "../lib/index.js";
-import { cleanJid } from "../lib/isOwner.js";
-import config from "../config.js";
+const { removeSudo } = require("../lib/index.js");
+const { cleanJid } = require("../lib/isOwner.js");
+const config = require("../config.js");
 function fn(message, args) {
   if (message.message?.extendedTextMessage?.contextInfo?.mentionedJid?.[0]) {
     return message.message.extendedTextMessage.contextInfo.mentionedJid[0];
@@ -16,7 +16,7 @@ function fn(message, args) {
   }
   return null;
 }
-export default {
+module.exports = {
   command: "delsudo",
   aliases: ["delowner", "deletesudo", "removesudo"],
   category: "owner",

@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import mumaker from "mumaker";
-import config from "../config.js";
+const mumaker = require("mumaker");
+const config = require("../config.js");
 const items = [
   "metallic",
   "ice",
@@ -21,7 +21,7 @@ const items = [
   "glitch",
   "fire",
 ];
-export default {
+module.exports = {
   command: "ephoto",
   aliases: ["tmaker", "textmaker"],
   category: "menu",

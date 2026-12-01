@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "archivechat",
   aliases: ["archive", "unarchive", "unarchivechat"],
   category: "owner",

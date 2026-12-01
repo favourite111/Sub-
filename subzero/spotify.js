@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-import axios from "axios";
+const axios = require("axios");
 const text = "https://api.qasimdev.dpdns.org/api/spotify/download";
 const text2 = "qasim-dev";
 const callback = (arg) => {
@@ -7,7 +7,7 @@ const callback = (arg) => {
   const number2 = Math.floor((arg % 60000) / 1000);
   return number + ":" + number2.toString().padStart(2, "0");
 };
-export default {
+module.exports = {
   command: "spotify",
   aliases: ["sptfdl", "spotifydl"],
   category: "download",

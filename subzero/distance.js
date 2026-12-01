@@ -489,7 +489,7 @@ function mathHelper3(arg) {
     return "~" + number2 + "h";
   }
 }
-export default {
+module.exports = {
   command: "distance",
   aliases: ["dist", "distancecalc", "citydist"],
   category: "utility",

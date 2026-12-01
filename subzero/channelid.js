@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import config from "../config.js";
-import { sendButtons } from "../lib/buttons.js";
-export default {
+const config = require("../config.js");
+const { sendButtons } = require("../lib/buttons.js");
+module.exports = {
   command: "channelid",
   aliases: ["chjid", "channeljid", "chinfo", "newsletterid", "newsletterjid"],
   category: "general",

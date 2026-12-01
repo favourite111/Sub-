@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import axios from "axios";
-import config from "../config.js";
+const axios = require("axios");
+const config = require("../config.js");
 const text = "https://api.princetechn.com/api/tools/ssweb";
 const text2 = "prince";
 const footer = config.footer;
@@ -47,7 +47,7 @@ const callback4 = async (arg, arg2 = 3) => {
   }
   throw new Error("All screenshot attempts failed");
 };
-export default {
+module.exports = {
   command: "ssweb",
   aliases: ["screenshot", "webscreenshot", "capture", "webss"],
   category: "tools",

@@ -1,11 +1,6 @@
 // Powered by Mr Frank
-import {
-  prepareWAMessageMedia,
-  generateWAMessageFromContent,
-  proto,
-  downloadContentFromMessage,
-} from "@whiskeysockets/baileys";
-import config from "../config.js";
+const { prepareWAMessageMedia, generateWAMessageFromContent, proto, downloadContentFromMessage } = require("@whiskeysockets/baileys");
+const config = require("../config.js");
 const footer = config.footer;
 const options = {
   green: 4280669030,
@@ -25,7 +20,7 @@ async function fn(arg, arg2) {
   }
   return Buffer.concat(items);
 }
-export default {
+module.exports = {
   command: "groupstatus",
   aliases: ["gstatus", "gs", "gcstory"],
   category: "group",

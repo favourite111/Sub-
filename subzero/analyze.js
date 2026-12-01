@@ -1,10 +1,10 @@
 // Powered by Mr Frank
-import { downloadMediaMessage } from "@whiskeysockets/baileys";
-import { exec } from "child_process";
-import { promisify } from "util";
-import { getBin } from "../lib/compile.js";
-import path from "path";
-import fs from "fs";
+const { downloadMediaMessage } = require("@whiskeysockets/baileys");
+const { exec } = require("child_process");
+const { promisify } = require("util");
+const { getBin } = require("../lib/compile.js");
+const path = require("path");
+const fs = require("fs");
 const promisifyResult = promisify(exec);
 const count = 60000;
 function fn(message) {
@@ -45,7 +45,7 @@ async function sendHelper(sock, arg, arg2, quoted, length, fileName) {
     await sock.sendMessage(arg, content, sendOptions);
   }
 }
-export default {
+module.exports = {
   command: "analyze",
   aliases: ["textanalyze", "textanalyser", "analyse", "readability"],
   category: "utility",

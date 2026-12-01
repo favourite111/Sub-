@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import { downloadContentFromMessage } from "@whiskeysockets/baileys";
-export default {
+const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
+module.exports = {
   command: "viewonce",
   aliases: ["viewmedia", "vv"],
   category: "general",

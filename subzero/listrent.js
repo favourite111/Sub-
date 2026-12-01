@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-import lightweightStore from "../lib/lightweight_store.js";
+const lightweightStore = require("../lib/lightweight_store.js");
 const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
@@ -15,8 +15,8 @@ async function fileHelper() {
         ...value,
       }));
   } else {
-    const { default: value } = await import("fs");
-    const { default: value2 } = await import("path");
+    const value = require("fs");
+    const value2 = require("path");
     const joined = value2.join(process.cwd(), "session", "clones");
     if (!value.existsSync(joined)) {
       return [];
@@ -48,7 +48,7 @@ async function fileHelper() {
     });
   }
 }
-export default {
+module.exports = {
   command: "listrent",
   aliases: ["listclone", "botclones"],
   category: "owner",

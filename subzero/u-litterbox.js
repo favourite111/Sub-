@@ -1,9 +1,9 @@
 // Powered by Mr Frank
-import { downloadContentFromMessage } from "@whiskeysockets/baileys";
-import fs from "fs";
-import path from "path";
-import { uploadToLitterbox } from "../lib/uploaders.js";
-export default {
+const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
+const fs = require("fs");
+const path = require("path");
+const { uploadToLitterbox } = require("../lib/uploaders.js");
+module.exports = {
   command: "litterbox",
   aliases: ["tempup", "litter", "litr"],
   category: "upload",

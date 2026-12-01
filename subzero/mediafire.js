@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import axios from "axios";
-import * as cheerio from "cheerio";
+const axios = require("axios");
+const cheerio = require("cheerio");
 async function fn(arg) {
   try {
     const { data } = await axios.get(arg, {
@@ -31,7 +31,7 @@ async function fn(arg) {
     return null;
   }
 }
-export default {
+module.exports = {
   command: "mediafire",
   aliases: ["mfire", "mf"],
   category: "download",

@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import axios from "axios";
-import config from "../config.js";
+const axios = require("axios");
+const config = require("../config.js");
 const items = [
   "highfive",
   "cringe",
@@ -232,4 +232,4 @@ const options3 = {
     await sock.sendMessage(chatId, content, sendOptions);
   },
 };
-export default [...mapped, ...mapped2, options2, options3];
+module.exports = [...mapped, ...mapped2, options2, options3];

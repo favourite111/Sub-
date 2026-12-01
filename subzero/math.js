@@ -16,7 +16,7 @@ const options3 = {
   "*": "×",
   "/": "÷",
 };
-export default {
+module.exports = {
   command: "math",
   aliases: ["maths", "ganit"],
   category: "games",

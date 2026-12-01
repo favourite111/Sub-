@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "clear",
   aliases: ["clr", "clean"],
   category: "owner",

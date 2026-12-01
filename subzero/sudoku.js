@@ -1,9 +1,9 @@
 // Powered by Mr Frank
-import { exec } from "child_process";
-import { promisify } from "util";
-import path from "path";
+const { exec } = require("child_process");
+const { promisify } = require("util");
+const path = require("path");
 const promisifyResult = promisify(exec);
-export default {
+module.exports = {
   command: "sudoku",
   aliases: ["sudokugen", "sudokusolve", "sdk"],
   category: "utility",

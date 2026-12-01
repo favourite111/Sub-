@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "kick",
   aliases: ["remove", "fire"],
   category: "admin",

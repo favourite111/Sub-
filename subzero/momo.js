@@ -192,7 +192,7 @@ const options = {
     },
   },
 };
-export default {
+module.exports = {
   command: "momo",
   aliases: ["mobilemoney", "mpesa", "airtelmoney", "mtnmomo", "wave"],
   category: "info",

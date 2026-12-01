@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "groupinfo",
   aliases: ["ginfo", "gcinfo", "infogroup"],
   category: "group",

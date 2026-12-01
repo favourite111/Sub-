@@ -71,7 +71,7 @@ function mathHelper(args, arg = 1) {
   }
   return items;
 }
-export default {
+module.exports = {
   command: "images",
   aliases: ["wallpics", "pics"],
   category: "menu",

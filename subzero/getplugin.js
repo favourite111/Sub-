@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import fs from "fs";
-import path from "path";
-export default {
+const fs = require("fs");
+const path = require("path");
+module.exports = {
   command: "inspect",
   aliases: ["cat", "readcode", "getplugin"],
   category: "owner",

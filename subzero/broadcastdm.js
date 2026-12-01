@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "broadcastdm",
   aliases: ["bcdm", "announcedm", "dmall"],
   category: "owner",

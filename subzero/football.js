@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import axios from "axios";
-import config from "../config.js";
+const axios = require("axios");
+const config = require("../config.js");
 const text = "https://api.princetechn.com/api/football";
 const text2 = "prince";
 const footer = config.footer;
@@ -99,7 +99,7 @@ const callback5 = (includes) => {
   }
   return "⚽";
 };
-export default {
+module.exports = {
   command: "football",
   aliases: ["footy", "soccer", "fball", "fb"],
   category: "sports",

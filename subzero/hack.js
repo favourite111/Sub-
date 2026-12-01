@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "hack",
   aliases: ["fakehack", "prankhack"],
   category: "fun",

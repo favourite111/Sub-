@@ -1,10 +1,10 @@
 // Powered by Mr Frank
-import lightweightStore from "../lib/lightweight_store.js";
-import fs from "fs";
-import path from "path";
-import { dataFile } from "../lib/paths.js";
-import { downloadContentFromMessage } from "@whiskeysockets/baileys";
-import config from "../config.js";
+const lightweightStore = require("../lib/lightweight_store.js");
+const fs = require("fs");
+const path = require("path");
+const { dataFile } = require("../lib/paths.js");
+const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
+const config = require("../config.js");
 const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
@@ -86,7 +86,7 @@ function fn(arg) {
   }
   return false;
 }
-export async function handleViewOnceMessage(sock, msg) {
+async function handleViewOnceMessage(sock, msg) {
   try {
     const enabled = await fileHelper();
     if (msg.key?.fromMe) {
@@ -220,7 +220,7 @@ export async function handleViewOnceMessage(sock, msg) {
     console.error("handleViewOnceMessage error:", err);
   }
 }
-export default {
+module.exports = {
   command: "antiviewonce",
   aliases: ["avv", "antiview"],
   category: "owner",
@@ -303,3 +303,4 @@ export default {
   loadConfig: fileHelper,
   saveConfig: fileHelper2,
 };
+module.exports.handleViewOnceMessage = handleViewOnceMessage;

@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import axios from "axios";
-import config from "../config.js";
+const axios = require("axios");
+const config = require("../config.js");
 const text = "https://api.princetechn.com/api/search/npmsearch";
 const text2 = "prince";
 const footer = config.footer;
@@ -59,7 +59,7 @@ const callback5 = (replace) => {
   }
   return replaced;
 };
-export default {
+module.exports = {
   command: "npm",
   aliases: ["npmsearch", "npmpackage", "node-package"],
   category: "search",

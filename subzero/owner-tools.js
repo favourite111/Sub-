@@ -1,8 +1,8 @@
 // Powered by Mr Frank
-import config from "../config.js";
-import axios from "axios";
+const config = require("../config.js");
+const axios = require("axios");
 const callback = (delay) => new Promise((resolve) => setTimeout(resolve, delay));
-export default [
+module.exports = [
   {
     command: "creategc",
     aliases: ["creategroup", "newgroup"],

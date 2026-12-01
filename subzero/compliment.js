@@ -31,7 +31,7 @@ const items = [
   "You have a natural gift for making others feel valued.",
   "You make the world a better place just by being in it.",
 ];
-export default {
+module.exports = {
   command: "compliment",
   aliases: ["praise", "nice"],
   category: "group",

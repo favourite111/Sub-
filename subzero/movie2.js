@@ -1,9 +1,9 @@
 // Powered by Mr Frank
-import config from "../config.js";
-import axios from "axios";
+const config = require("../config.js");
+const axios = require("axios");
 const options = {};
 const text = "https://www.dark-yasiya-api.site/movie/sinhalasub";
-export default [
+module.exports = [
   {
     command: "movie2",
     aliases: ["moviesearch", "film"],

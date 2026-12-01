@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import axios from "axios";
-export default {
+const axios = require("axios");
+module.exports = {
   command: "stickers",
   aliases: ["stickersearch", "ssticker"],
   category: "stickers",

@@ -1,12 +1,12 @@
 // Powered by Mr Frank
-import util from "util";
-import axios from "axios";
-import { proto, generateWAMessageFromContent } from "@whiskeysockets/baileys";
-import config from "../config.js";
+const util = require("util");
+const axios = require("axios");
+const { proto, generateWAMessageFromContent } = require("@whiskeysockets/baileys");
+const config = require("../config.js");
 const footer = config.footer;
 const text = "https://i.postimg.cc/XNTmcqZ3/subzero-menu.png";
 const set = new Set();
-export default {
+module.exports = {
   command: "eval",
   aliases: [">", "exec", "run"],
   category: "tools",

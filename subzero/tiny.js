@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "tinyurl",
   aliases: ["shorten", "tiny"],
   category: "tools",

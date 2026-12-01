@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import axios from "axios";
-export default {
+const axios = require("axios");
+module.exports = {
   command: "pinstalk",
   aliases: ["pstalk", "pinprofile"],
   category: "stalk",

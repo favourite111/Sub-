@@ -1,10 +1,10 @@
 // Powered by Mr Frank
-import config from "../config.js";
-import commandHandler from "../lib/commandHandler.js";
-import lightweightStore from "../lib/lightweight_store.js";
-import path from "path";
-import fs from "fs";
-import os from "os";
+const config = require("../config.js");
+const commandHandler = require("../lib/commandHandler.js");
+const lightweightStore = require("../lib/lightweight_store.js");
+const path = require("path");
+const fs = require("fs");
+const os = require("os");
 const items = [
   "https://media.mrfrankofc.gleeze.com/media/subzero/sublogo.png",
   "https://files.catbox.moe/2o58kj.jpg",
@@ -67,7 +67,7 @@ function fn(arg, arg2, arg3) {
   text += "\n> 𝐒𝐔𝐁𝐙𝐄𝐑𝐎 𝐌𝐃 𝐁𝐘 𝐌𝐑 𝐅𝐑𝐀𝐍𝐊";
   return text;
 }
-export default {
+module.exports = {
   command: "menu",
   aliases: ["help", "commands", "h", "list"],
   category: "general",

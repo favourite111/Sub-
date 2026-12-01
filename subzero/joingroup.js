@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "joingroup",
   aliases: ["join", "gcjoin", "groupinfo"],
   category: "owner",

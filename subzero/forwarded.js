@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "forwarded",
   aliases: ["viral", "fakeforward"],
   category: "tools",

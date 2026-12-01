@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import axios from "axios";
-import config from "../config.js";
+const axios = require("axios");
+const config = require("../config.js");
 const text = "https://api.princetechn.com/api/search/lyricsv2";
 const text2 = "prince";
 const footer = config.footer;
@@ -63,7 +63,7 @@ const callback4 = (replace, arg, arg2) => {
   }
   return items;
 };
-export default {
+module.exports = {
   command: "lyrics2",
   aliases: ["lyrics", "songlyrics", "ly"],
   category: "search",

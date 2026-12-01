@@ -1,9 +1,8 @@
 // Powered by Mr Frank
-import axios from "axios";
-import config from "../config.js";
-import { isButtonMode } from "../lib/buttons.js";
-import { createRequire } from "module";
-const createRequireResult = createRequire(import.meta.url);
+const axios = require("axios");
+const config = require("../config.js");
+const { isButtonMode } = require("../lib/buttons.js");
+const createRequireResult = require;
 const text = "https://api.princetechn.com/api/download/facebook";
 const text2 = "prince";
 const footer = config.footer;
@@ -43,7 +42,7 @@ function parseHelper(message) {
   } catch {}
   return null;
 }
-export default {
+module.exports = {
   command: "fb",
   aliases: ["facebook", "fbdl", "facebookvideo"],
   category: "download",

@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-import lightweightStore from "../lib/lightweight_store.js";
+const lightweightStore = require("../lib/lightweight_store.js");
 async function fn(arg) {
   const getSetting = await lightweightStore.getSetting(arg, "antibadword");
   return (
@@ -222,7 +222,7 @@ async function checkAntiBadword(sock, msg) {
   }
   return false;
 }
-export default {
+module.exports = {
   command: "antibadword",
   aliases: ["abw", "badword", "antibad"],
   category: "admin",
@@ -250,5 +250,5 @@ export default {
     }
   },
 };
-export { handleAntiBadwordCommand };
-export { checkAntiBadword };
+module.exports.handleAntiBadwordCommand = handleAntiBadwordCommand;
+module.exports.checkAntiBadword = checkAntiBadword;

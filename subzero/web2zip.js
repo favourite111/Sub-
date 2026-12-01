@@ -1,10 +1,10 @@
 // Powered by Mr Frank
-import axios from "axios";
-import config from "../config.js";
+const axios = require("axios");
+const config = require("../config.js");
 const footer = config.footer;
 const text = "https://i.postimg.cc/XNTmcqZ3/subzero-menu.png";
 const text2 = "gifted";
-export default {
+module.exports = {
   command: "web2zip",
   aliases: ["site2zip", "webarchive", "archive", "websitezip"],
   category: "tools",

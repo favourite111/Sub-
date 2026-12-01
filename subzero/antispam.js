@@ -1,9 +1,9 @@
 // Powered by Mr Frank
-import fs from "fs";
-import path from "path";
-import { dataFile } from "../lib/paths.js";
-import lightweightStore from "../lib/lightweight_store.js";
-import { channelInfo } from "../lib/messageConfig.js";
+const fs = require("fs");
+const path = require("path");
+const { dataFile } = require("../lib/paths.js");
+const lightweightStore = require("../lib/lightweight_store.js");
+const { channelInfo } = require("../lib/messageConfig.js");
 const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
@@ -126,7 +126,7 @@ async function saveConfig(arg) {
     fs.writeFileSync(dataFileResult, JSON.stringify(arg, null, 2));
   }
 }
-export async function handleAntiSpam(sock, arg, key, split, arg2) {
+async function handleAntiSpam(sock, arg, key, split, arg2) {
   try {
     if (key.key.fromMe || arg2) {
       return false;
@@ -254,12 +254,12 @@ export async function handleAntiSpam(sock, arg, key, split, arg2) {
     return false;
   }
 }
-export function invalidateGroupCache(arg) {
+function invalidateGroupCache(arg) {
   map2.delete(arg);
   map.delete(arg);
 }
-export { loadConfig, saveConfig, DEFAULT_GROUP_CONFIG };
-export default {
+
+module.exports = {
   command: "antispam",
   aliases: ["floodprotect", "antiflood"],
   category: "admin",
@@ -469,3 +469,8 @@ export default {
   handleAntiSpam,
   invalidateGroupCache,
 };
+module.exports.handleAntiSpam = handleAntiSpam;
+module.exports.invalidateGroupCache = invalidateGroupCache;
+module.exports.loadConfig = loadConfig;
+module.exports.saveConfig = saveConfig;
+module.exports.DEFAULT_GROUP_CONFIG = DEFAULT_GROUP_CONFIG;

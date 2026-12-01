@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import { initConfig, saveConfig } from "./autoreply.js";
-export default {
+const { initConfig, saveConfig } = require("./autoreply.js");
+module.exports = {
   command: "addreply",
   aliases: ["newtrigger", "setreply"],
   category: "owner",

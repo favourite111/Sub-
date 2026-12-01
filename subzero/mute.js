@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-export default {
+module.exports = {
   command: "mute",
   aliases: ["silence"],
   category: "admin",

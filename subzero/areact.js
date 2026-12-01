@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-import lightweightStore from "../lib/lightweight_store.js";
+const lightweightStore = require("../lib/lightweight_store.js");
 const items = [
   "💘",
   "💝",
@@ -54,7 +54,7 @@ let count = 0;
 function mathHelper(length) {
   return length[Math.floor(Math.random() * length.length)];
 }
-export default {
+module.exports = {
   command: "autoreact",
   aliases: ["areact"],
   category: "owner",

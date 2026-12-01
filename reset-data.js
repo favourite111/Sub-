@@ -1,6 +1,6 @@
 // Powered by Mr Frank
-import fs from "fs";
-import path from "path";
+const fs = require("fs");
+const path = require("path");
 const joinedPath = path.join(process.cwd(), "data");
 const options = {
   "autoStatus.json": {

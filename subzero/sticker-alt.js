@@ -1,9 +1,9 @@
 // Powered by Mr Frank
-import { Sticker, StickerTypes } from "wa-sticker-formatter";
-import config from "../config.js";
-import axios from "axios";
-import fs_extra from "fs-extra";
-import path from "path";
+const { Sticker, StickerTypes } = require("wa-sticker-formatter");
+const config = require("../config.js");
+const axios = require("axios");
+const fs_extra = require("fs-extra");
+const path = require("path");
 const footer = config.footer;
 const text = "https://i.postimg.cc/XNTmcqZ3/subzero-menu.png";
 const joinedPath = path.join(process.cwd(), "temp");
@@ -12,7 +12,7 @@ if (!fs_extra.existsSync(joinedPath)) {
     recursive: true,
   });
 }
-export default {
+module.exports = {
   command: "tgs",
   aliases: ["tgsticker", "telegramsticker", "tgpack"],
   category: "sticker",

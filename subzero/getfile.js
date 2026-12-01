@@ -1,7 +1,7 @@
 // Powered by Mr Frank
-import { promises } from "fs";
-import path from "path";
-export default {
+const { promises } = require("fs");
+const path = require("path");
+module.exports = {
   command: "getfile",
   aliases: ["readfile", "viewfile"],
   category: "owner",
