@@ -21,8 +21,8 @@ module.exports = {
         };
         return await sock.sendMessage(chatId, content);
       }
-      const joinedPath = path.join(process.cwd(), "session");
-      if (!fs.existsSync(joinedPath)) {
+      const dirPath = path.join(process.cwd(), "session");
+      if (!fs.existsSync(dirPath)) {
         const content = {
           text: "*Session directory not found!*",
           ...channelInfo,
@@ -37,10 +37,10 @@ module.exports = {
         ...channelInfo,
       };
       await sock.sendMessage(chatId, content);
-      const readdirSyncResult = fs.readdirSync(joinedPath);
+      const files = fs.readdirSync(dirPath);
       let count3 = 0;
       let count4 = 0;
-      for (const startsWith of readdirSyncResult) {
+      for (const startsWith of files) {
         if (startsWith.startsWith("app-state-sync-")) {
           count3++;
         }
@@ -48,7 +48,7 @@ module.exports = {
           count4++;
         }
       }
-      for (const startsWith of readdirSyncResult) {
+      for (const startsWith of files) {
         if (startsWith === "creds.json") {
           continue;
         }
@@ -56,7 +56,7 @@ module.exports = {
           continue;
         }
         try {
-          fs.unlinkSync(path.join(joinedPath, startsWith));
+          fs.unlinkSync(path.join(dirPath, startsWith));
           count++;
         } catch (err) {
           count2++;

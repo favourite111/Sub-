@@ -5,12 +5,12 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
 const text = "./data/banned.json";
-async function fileHelper() {
-  if (flag) {
-    const getSetting = await lightweightStore.getSetting("global", "banned");
-    return getSetting || [];
+async function loadData() {
+  if (useDatabase) {
+    const setting = await lightweightStore.getSetting("global", "banned");
+    return setting || [];
   } else {
     if (fs.existsSync(text)) {
       return JSON.parse(fs.readFileSync(text, "utf-8"));
@@ -42,7 +42,7 @@ module.exports = {
       return;
     }
     try {
-      const value = await fileHelper();
+      const value = await loadData();
       const items = [...new Set(value)];
       if (items.length === 0) {
         const sendOptions = {
@@ -58,8 +58,8 @@ module.exports = {
         return;
       }
       let text2 = "`⛔ Banned Users:`\n\n";
-      items.forEach((entry, entry2) => {
-        text2 += entry2 + 1 + ". " + entry.replace("@s.whatsapp.net", "") + "\n";
+      items.forEach((senderId, entry2) => {
+        text2 += entry2 + 1 + ". " + senderId.replace("@s.whatsapp.net", "") + "\n";
       });
       const options = {
         image: {

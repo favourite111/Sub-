@@ -8,9 +8,9 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL || !!process.env.DATABASE_URL;
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL || !!process.env.DATABASE_URL;
 const dataFileResult = dataFile("antispam.json");
-const map = new Map();
+const cache = new Map();
 const map2 = new Map();
 const count = 300000;
 async function timeHelper(sock, chatId) {
@@ -30,11 +30,11 @@ async function timeHelper(sock, chatId) {
     return cached?.participants || [];
   }
 }
-function fn(some, split) {
-  if (!split) {
+function fn(some, senderId) {
+  if (!senderId) {
     return false;
   }
-  const value = split.split("@")[0].split(":")[0];
+  const number = senderId.split("@")[0].split(":")[0];
   return some.some((item) => {
     if (item.admin !== "admin" && item.admin !== "superadmin") {
       return false;
@@ -45,14 +45,14 @@ function fn(some, split) {
     const value3 = text2.split("@")[0].split(":")[0];
     const value4 = item.phoneNumber ? item.phoneNumber.split("@")[0] : "";
     return (
-      text === split || text2 === split || value2 === value || value3 === value || value4 === value
+      text === senderId || text2 === senderId || value2 === number || value3 === number || value4 === number
     );
   });
 }
 function fn2(some, user) {
   const text = user.user?.id || "";
   const text2 = user.user?.lid || "";
-  const value = text.split("@")[0].split(":")[0];
+  const number = text.split("@")[0].split(":")[0];
   const value2 = text2.split("@")[0].split(":")[0];
   return some.some((item) => {
     if (item.admin !== "admin" && item.admin !== "superadmin") {
@@ -68,11 +68,11 @@ function fn2(some, user) {
       text3 === text2 ||
       text4 === text2 ||
       text4 === text ||
-      value3 === value ||
+      value3 === number ||
       value4 === value2 ||
       value3 === value2 ||
-      value4 === value ||
-      value5 === value
+      value4 === number ||
+      value5 === number
     );
   });
 }
@@ -85,10 +85,10 @@ const DEFAULT_GROUP_CONFIG = {
 };
 async function loadConfig() {
   try {
-    if (flag) {
-      const getSetting = await lightweightStore.getSetting("global", "antispam");
+    if (useDatabase) {
+      const setting = await lightweightStore.getSetting("global", "antispam");
       return (
-        getSetting || {
+        setting || {
           groups: {},
         }
       );
@@ -119,45 +119,45 @@ async function loadConfig() {
     };
   }
 }
-async function saveConfig(arg) {
-  if (flag) {
-    await lightweightStore.saveSetting("global", "antispam", arg);
+async function saveConfig(data) {
+  if (useDatabase) {
+    await lightweightStore.saveSetting("global", "antispam", data);
   } else {
-    fs.writeFileSync(dataFileResult, JSON.stringify(arg, null, 2));
+    fs.writeFileSync(dataFileResult, JSON.stringify(data, null, 2));
   }
 }
-async function handleAntiSpam(sock, arg, key, split, arg2) {
+async function handleAntiSpam(sock, chatId, msg, senderId, arg2) {
   try {
-    if (key.key.fromMe || arg2) {
+    if (msg.key.fromMe || arg2) {
       return false;
     }
     const loadConfigResult = await loadConfig();
-    const value = loadConfigResult.groups[arg];
+    const value = loadConfigResult.groups[chatId];
     if (!value || !value.enabled) {
       return false;
     }
-    const value2 = await timeHelper(sock, arg);
+    const value2 = await timeHelper(sock, chatId);
     const value3 = fn2(value2, sock);
-    const flag2 = fn(value2, split);
+    const flag2 = fn(value2, senderId);
     if (flag2) {
       return false;
     }
     const now = Date.now();
     const number = value.windowSeconds * 1000;
-    if (!map.has(arg)) {
-      map.set(arg, new Map());
+    if (!cache.has(chatId)) {
+      cache.set(chatId, new Map());
     }
-    const cached = map.get(arg);
-    if (!cached.has(split)) {
+    const cached = cache.get(chatId);
+    if (!cached.has(senderId)) {
       const options = {
         count: 1,
         firstMessageTime: now,
         warns: 0,
       };
-      cached.set(split, options);
+      cached.set(senderId, options);
       return false;
     }
-    const cached2 = cached.get(split);
+    const cached2 = cached.get(senderId);
     if (now - cached2.firstMessageTime > number) {
       cached2.count = 1;
       cached2.firstMessageTime = now;
@@ -174,10 +174,10 @@ async function handleAntiSpam(sock, arg, key, split, arg2) {
       const value4 = value.warnCount - cached2.warns;
       try {
         if (value4 > 0) {
-          await sock.sendMessage(arg, {
+          await sock.sendMessage(chatId, {
             text:
               "⚠️ @" +
-              split.split("@")[0] +
+              senderId.split("@")[0] +
               " *Stop spamming!*\n_Warning " +
               cached2.warns +
               "/" +
@@ -185,28 +185,28 @@ async function handleAntiSpam(sock, arg, key, split, arg2) {
               ". " +
               value4 +
               " more warn(s) before removal._",
-            mentions: [split],
+            mentions: [senderId],
             ...channelInfo,
           });
         } else {
           cached2.warns = 0;
           if (!value3) {
-            await sock.sendMessage(arg, {
+            await sock.sendMessage(chatId, {
               text:
                 "⚠️ @" +
-                split.split("@")[0] +
+                senderId.split("@")[0] +
                 " reached max warnings but bot needs admin rights to remove them.",
-              mentions: [split],
+              mentions: [senderId],
               ...channelInfo,
             });
           } else {
-            await sock.sendMessage(arg, {
-              text: "🚫 @" + split.split("@")[0] + " has been *removed* for repeated spamming.",
-              mentions: [split],
+            await sock.sendMessage(chatId, {
+              text: "🚫 @" + senderId.split("@")[0] + " has been *removed* for repeated spamming.",
+              mentions: [senderId],
               ...channelInfo,
             });
             await new Promise((resolve) => setTimeout(resolve, 500));
-            await sock.groupParticipantsUpdate(arg, [split], "remove");
+            await sock.groupParticipantsUpdate(chatId, [senderId], "remove");
           }
         }
       } catch (err) {
@@ -216,35 +216,35 @@ async function handleAntiSpam(sock, arg, key, split, arg2) {
     }
     if (value.action === "kick") {
       if (!value3) {
-        await sock.sendMessage(arg, {
-          text: "⚠️ Spam from @" + split.split("@")[0] + " — bot needs admin to kick.",
-          mentions: [split],
+        await sock.sendMessage(chatId, {
+          text: "⚠️ Spam from @" + senderId.split("@")[0] + " — bot needs admin to kick.",
+          mentions: [senderId],
           ...channelInfo,
         });
       } else {
-        await sock.sendMessage(arg, {
-          text: "🚫 @" + split.split("@")[0] + " removed for spamming.",
-          mentions: [split],
+        await sock.sendMessage(chatId, {
+          text: "🚫 @" + senderId.split("@")[0] + " removed for spamming.",
+          mentions: [senderId],
           ...channelInfo,
         });
-        await sock.groupParticipantsUpdate(arg, [split], "remove");
+        await sock.groupParticipantsUpdate(chatId, [senderId], "remove");
       }
       return true;
     }
     if (value.action === "mute") {
       if (!value3) {
-        await sock.sendMessage(arg, {
-          text: "⚠️ Spam from @" + split.split("@")[0] + " — bot needs admin to mute.",
-          mentions: [split],
+        await sock.sendMessage(chatId, {
+          text: "⚠️ Spam from @" + senderId.split("@")[0] + " — bot needs admin to mute.",
+          mentions: [senderId],
           ...channelInfo,
         });
       } else {
-        await sock.sendMessage(arg, {
-          text: "🔇 @" + split.split("@")[0] + " removed for spamming.",
-          mentions: [split],
+        await sock.sendMessage(chatId, {
+          text: "🔇 @" + senderId.split("@")[0] + " removed for spamming.",
+          mentions: [senderId],
           ...channelInfo,
         });
-        await sock.groupParticipantsUpdate(arg, [split], "remove");
+        await sock.groupParticipantsUpdate(chatId, [senderId], "remove");
       }
       return true;
     }
@@ -256,7 +256,7 @@ async function handleAntiSpam(sock, arg, key, split, arg2) {
 }
 function invalidateGroupCache(arg) {
   map2.delete(arg);
-  map.delete(arg);
+  cache.delete(arg);
 }
 
 module.exports = {
@@ -280,8 +280,8 @@ module.exports = {
       loadConfigResult.groups[chatId] = options2;
     }
     const value = loadConfigResult.groups[chatId];
-    const value2 = args[0]?.toLowerCase();
-    if (!value2 || value2 === "status") {
+    const option = args[0]?.toLowerCase();
+    if (!option || option === "status") {
       const sendOptions = {
         quoted: msg,
       };
@@ -301,7 +301,7 @@ module.exports = {
         sendOptions,
       );
     }
-    if (value2 === "on" || value2 === "enable") {
+    if (option === "on" || option === "enable") {
       const content = {
         text: "⚠️ Anti-spam already enabled.",
         ...options,
@@ -342,7 +342,7 @@ module.exports = {
         sendOptions2,
       );
     }
-    if (value2 === "off" || value2 === "disable") {
+    if (option === "off" || option === "disable") {
       const content = {
         text: "⚠️ Anti-spam already disabled.",
         ...options,
@@ -364,7 +364,7 @@ module.exports = {
       };
       return await sock.sendMessage(chatId, content2, sendOptions2);
     }
-    if (value2 === "set") {
+    if (option === "set") {
       const number = parseInt(args[1], 10);
       const number2 = parseInt(args[2], 10);
       if (isNaN(number) || isNaN(number2) || number < 2 || number2 < 1) {
@@ -389,7 +389,7 @@ module.exports = {
       };
       return await sock.sendMessage(chatId, content, sendOptions);
     }
-    if (value2 === "action") {
+    if (option === "action") {
       const toUpperCase = args[1]?.toLowerCase();
       if (!["warn", "kick", "mute"].includes(toUpperCase)) {
         const content = {
@@ -431,7 +431,7 @@ module.exports = {
         sendOptions,
       );
     }
-    if (value2 === "warns") {
+    if (option === "warns") {
       const number = parseInt(args[1], 10);
       const sendOptions = {
         quoted: msg,

@@ -4,9 +4,9 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
-async function fileHelper() {
-  if (flag) {
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
+async function loadData() {
+  if (useDatabase) {
     const options = (await lightweightStore.getAllSettings("clones")) || {};
     return Object.entries(options)
       .filter(([key, value]) => value && value.status)
@@ -54,10 +54,10 @@ module.exports = {
   category: "owner",
   description: "List all currently active sub-bots",
   usage: ".listrent",
-  async handler(sock, quoted, args, arg) {
-    const { chatId } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId } = extra;
     const items = global.conns || [];
-    const value = await fileHelper();
+    const value = await loadData();
     if (items.length === 0 && value.length === 0) {
       const sendOptions = {
         quoted,
@@ -71,7 +71,7 @@ module.exports = {
       );
     }
     let text = "*─── [ CLONE BOTS ] ───*\n\n";
-    text += "*Storage:* " + (flag ? "Database 🗄️" : "File System 📁") + "\n\n";
+    text += "*Storage:* " + (useDatabase ? "Database 🗄️" : "File System 📁") + "\n\n";
     if (items.length > 0) {
       text += "*🟢 ONLINE CLONES:*\n\n";
       items.forEach((entry, entry2) => {
@@ -81,7 +81,7 @@ module.exports = {
         text += "   └ Status: Connected ✅\n\n";
       });
     }
-    if (flag && value.length > 0) {
+    if (useDatabase && value.length > 0) {
       const filtered = value.filter((item) => {
         return !items.some((item2) => {
           const value2 = item2.user.id.split(":")[0];
@@ -103,7 +103,7 @@ module.exports = {
       }
     }
     text += "*Total Online:* " + items.length + "\n";
-    if (flag) {
+    if (useDatabase) {
       text += "*Total Stored:* " + value.length;
     }
     const mapped = items.map((item) => item.user.id);

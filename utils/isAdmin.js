@@ -1,69 +1,69 @@
 // Powered by Mr Frank
-async function fn(sock, chatId, arg) {
+async function isAdmin(sock, chatId, senderId) {
   try {
     const groupMetadataResult = await sock.groupMetadata(chatId);
-    const items = groupMetadataResult.participants || [];
-    const text = sock.user?.id || "";
-    const text2 = sock.user?.lid || "";
-    const value = text.includes(":")
-      ? text.split(":")[0]
-      : text.includes("@")
-        ? text.split("@")[0]
-        : text;
-    const value2 = text.includes("@") ? text.split("@")[0] : text;
-    const value3 = text2.includes(":")
-      ? text2.split(":")[0]
-      : text2.includes("@")
-        ? text2.split("@")[0]
-        : text2;
-    const value4 = text2.includes("@") ? text2.split("@")[0] : text2;
-    const value5 = arg.includes(":")
-      ? arg.split(":")[0]
-      : arg.includes("@")
-        ? arg.split("@")[0]
-        : arg;
-    const value6 = arg.includes("@") ? arg.split("@")[0] : arg;
-    const someResult = items.some((item) => {
-      const value7 = item.phoneNumber ? item.phoneNumber.split("@")[0] : "";
-      const value8 = item.id ? item.id.split("@")[0] : "";
-      const value9 = item.lid ? item.lid.split("@")[0] : "";
-      const text3 = item.id || "";
-      const text4 = item.lid || "";
-      const value10 = value9.includes(":") ? value9.split(":")[0] : value9;
-      const text22 =
-        text === text3 ||
-        text === text4 ||
-        text2 === text4 ||
-        value3 === value10 ||
-        value4 === value9 ||
-        value === value7 ||
-        value === value8 ||
-        value2 === value7 ||
-        value2 === value8 ||
-        (text2 && text2.split("@")[0].split(":")[0] === value9);
-      return text22 && (item.admin === "admin" || item.admin === "superadmin");
+    const participants = groupMetadataResult.participants || [];
+    const botId = sock.user?.id || "";
+    const botLid = sock.user?.lid || "";
+    const botNumber = botId.includes(":")
+      ? botId.split(":")[0]
+      : botId.includes("@")
+        ? botId.split("@")[0]
+        : botId;
+    const botNumberAlt = botId.includes("@") ? botId.split("@")[0] : botId;
+    const botLidNumber = botLid.includes(":")
+      ? botLid.split(":")[0]
+      : botLid.includes("@")
+        ? botLid.split("@")[0]
+        : botLid;
+    const botLidAlt = botLid.includes("@") ? botLid.split("@")[0] : botLid;
+    const senderNumber = senderId.includes(":")
+      ? senderId.split(":")[0]
+      : senderId.includes("@")
+        ? senderId.split("@")[0]
+        : senderId;
+    const senderNumberAlt = senderId.includes("@") ? senderId.split("@")[0] : senderId;
+    const isBotAdmin = participants.some((member) => {
+      const memberPhone = member.phoneNumber ? member.phoneNumber.split("@")[0] : "";
+      const memberId = member.id ? member.id.split("@")[0] : "";
+      const memberLid = member.lid ? member.lid.split("@")[0] : "";
+      const memberIdRaw = member.id || "";
+      const memberLidRaw = member.lid || "";
+      const memberLidNumber = memberLid.includes(":") ? memberLid.split(":")[0] : memberLid;
+      const isBotMatch =
+        botId === memberIdRaw ||
+        botId === memberLidRaw ||
+        botLid === memberLidRaw ||
+        botLidNumber === memberLidNumber ||
+        botLidAlt === memberLid ||
+        botNumber === memberPhone ||
+        botNumber === memberId ||
+        botNumberAlt === memberPhone ||
+        botNumberAlt === memberId ||
+        (botLid && botLid.split("@")[0].split(":")[0] === memberLid);
+      return isBotMatch && (member.admin === "admin" || member.admin === "superadmin");
     });
-    const someResult2 = items.some((item) => {
-      const value7 = item.phoneNumber ? item.phoneNumber.split("@")[0] : "";
-      const value8 = item.id ? item.id.split("@")[0] : "";
-      const value9 = item.lid ? item.lid.split("@")[0] : "";
-      const text3 = item.id || "";
-      const text4 = item.lid || "";
-      const value92 =
-        arg === text3 ||
-        arg === text4 ||
-        value5 === value7 ||
-        value5 === value8 ||
-        value6 === value7 ||
-        value6 === value8 ||
-        (value9 && value6 === value9);
-      return value92 && (item.admin === "admin" || item.admin === "superadmin");
+    const isSenderAdmin = participants.some((member) => {
+      const memberPhone = member.phoneNumber ? member.phoneNumber.split("@")[0] : "";
+      const memberId = member.id ? member.id.split("@")[0] : "";
+      const memberLid = member.lid ? member.lid.split("@")[0] : "";
+      const memberIdRaw = member.id || "";
+      const memberLidRaw = member.lid || "";
+      const isSenderMatch =
+        senderId === memberIdRaw ||
+        senderId === memberLidRaw ||
+        senderNumber === memberPhone ||
+        senderNumber === memberId ||
+        senderNumberAlt === memberPhone ||
+        senderNumberAlt === memberId ||
+        (memberLid && senderNumberAlt === memberLid);
+      return isSenderMatch && (member.admin === "admin" || member.admin === "superadmin");
     });
-    const options = {
-      isSenderAdmin: someResult2,
-      isBotAdmin: someResult,
+    const result = {
+      isSenderAdmin: isSenderAdmin,
+      isBotAdmin: isBotAdmin,
     };
-    return options;
+    return result;
   } catch (err) {
     console.error("❌ Error in isAdmin:", err);
     return {
@@ -72,4 +72,4 @@ async function fn(sock, chatId, arg) {
     };
   }
 }
-module.exports = fn;
+module.exports = isAdmin;

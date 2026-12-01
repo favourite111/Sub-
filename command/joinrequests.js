@@ -74,8 +74,8 @@ module.exports = {
         }
         items = groupRequestParticipantsListRe.map((item) => item.jid);
       } else if (replace) {
-        const replaced = replace.replace(/[^0-9]/g, "");
-        items = [replaced + "@s.whatsapp.net"];
+        const cleanNumber = replace.replace(/[^0-9]/g, "");
+        items = [cleanNumber + "@s.whatsapp.net"];
       } else {
         const content = {
           text:

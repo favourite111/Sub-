@@ -50,7 +50,7 @@ module.exports = {
         },
         sendOptions,
       );
-      const options2 = {
+      const messageKey = {
         remoteJid: chatId,
         id: stanzaId,
         fromMe: false,
@@ -58,11 +58,11 @@ module.exports = {
           msg.message?.extendedTextMessage?.contextInfo?.participant || msg.key.participant,
       };
       const pollMessage = {
-        key: options2,
+        key: messageKey,
         message: quotedMessage,
       };
-      const downloadMediaMessageResult = await downloadMediaMessage(pollMessage, "buffer", {});
-      if (!downloadMediaMessageResult) {
+      const mediaBuffer = await downloadMediaMessage(pollMessage, "buffer", {});
+      if (!mediaBuffer) {
         throw new Error("Failed to download sticker");
       }
       const options3 = {
@@ -82,7 +82,7 @@ module.exports = {
         externalAdReply: options4,
       };
       const options6 = {
-        image: downloadMediaMessageResult,
+        image: mediaBuffer,
         caption: "🖼️ *Sticker converted to image*\n\n> " + footer,
         contextInfo: options5,
       };

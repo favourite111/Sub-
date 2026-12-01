@@ -7,13 +7,13 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
 const dataFileResult = dataFile("autoreplies.json");
 async function initConfig() {
-  if (flag) {
-    const getSetting = await lightweightStore.getSetting("global", "autoreplies");
+  if (useDatabase) {
+    const setting = await lightweightStore.getSetting("global", "autoreplies");
     return (
-      getSetting || {
+      setting || {
         enabled: true,
         replies: [],
       }
@@ -41,14 +41,14 @@ async function initConfig() {
     return JSON.parse(fs.readFileSync(dataFileResult, "utf-8"));
   }
 }
-async function saveConfig(arg) {
-  if (flag) {
-    await lightweightStore.saveSetting("global", "autoreplies", arg);
+async function saveConfig(data) {
+  if (useDatabase) {
+    await lightweightStore.saveSetting("global", "autoreplies", data);
   } else {
-    fs.writeFileSync(dataFileResult, JSON.stringify(arg, null, 2));
+    fs.writeFileSync(dataFileResult, JSON.stringify(data, null, 2));
   }
 }
-async function handleAutoReply(sock, arg, pushName, toLowerCase) {
+async function handleAutoReply(sock, chatId, pushName, toLowerCase) {
   try {
     const initConfigResult = await initConfig();
     if (!initConfigResult.enabled || !initConfigResult.replies.length) {
@@ -61,7 +61,7 @@ async function handleAutoReply(sock, arg, pushName, toLowerCase) {
       if (value2) {
         const text = pushName.pushName || "there";
         const replaced = value.response.replace(/\{name\}/gi, text);
-        const options = {
+        const newsletterInfo = {
           newsletterJid: "120363319098372999@newsletter",
           newsletterName: "𝐒𝐔𝐁𝐙𝐄𝐑𝐎 𝐌𝐃 𝐕7",
           serverMessageId: -1,
@@ -69,7 +69,7 @@ async function handleAutoReply(sock, arg, pushName, toLowerCase) {
         const options2 = {
           forwardingScore: 1,
           isForwarded: true,
-          forwardedNewsletterMessageInfo: options,
+          forwardedNewsletterMessageInfo: newsletterInfo,
         };
         const content = {
           text: replaced,
@@ -78,7 +78,7 @@ async function handleAutoReply(sock, arg, pushName, toLowerCase) {
         const sendOptions = {
           quoted: pushName,
         };
-        await sock.sendMessage(arg, content, sendOptions);
+        await sock.sendMessage(chatId, content, sendOptions);
         return true;
       }
     }
@@ -100,8 +100,8 @@ module.exports = {
     const options = extra.channelInfo || {};
     try {
       const initConfigResult = await initConfig();
-      const value = args[0]?.toLowerCase();
-      if (!value) {
+      const option = args[0]?.toLowerCase();
+      if (!option) {
         const sendOptions = {
           quoted: msg,
         };
@@ -112,14 +112,14 @@ module.exports = {
               "*🤖 AUTO-REPLY STATUS*\n\n" +
               ("*Status:* " + (initConfigResult.enabled ? "✅ Enabled" : "❌ Disabled") + "\n") +
               ("*Total Replies:* " + initConfigResult.replies.length + "\n") +
-              ("*Storage:* " + (flag ? "Database" : "File System") + "\n\n") +
+              ("*Storage:* " + (useDatabase ? "Database" : "File System") + "\n\n") +
               "*Commands:*\n• `.autoreply on` - Enable\n• `.autoreply off` - Disable\n• `.addreply` - Add a new trigger\n• `.delreply` - Remove a trigger\n• `.listreplies` - View all triggers",
             ...options,
           },
           sendOptions,
         );
       }
-      if (value === "on" || value === "enable") {
+      if (option === "on" || option === "enable") {
         if (initConfigResult.enabled) {
           const content = {
             text: "⚠️ *Auto-reply is already enabled*",
@@ -141,7 +141,7 @@ module.exports = {
         };
         return await sock.sendMessage(chatId, content, sendOptions);
       }
-      if (value === "off" || value === "disable") {
+      if (option === "off" || option === "disable") {
         if (!initConfigResult.enabled) {
           const content = {
             text: "⚠️ *Auto-reply is already disabled*",

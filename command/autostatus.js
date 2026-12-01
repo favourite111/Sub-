@@ -7,9 +7,9 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
 const dataFileResult = dataFile("autoStatus.json");
-if (!flag && !fs.existsSync(dataFileResult)) {
+if (!useDatabase && !fs.existsSync(dataFileResult)) {
   if (!fs.existsSync(path.dirname(dataFileResult))) {
     fs.mkdirSync(path.dirname(dataFileResult), {
       recursive: true,
@@ -27,7 +27,7 @@ if (!flag && !fs.existsSync(dataFileResult)) {
     ),
   );
 }
-const options = {
+const newsletterInfo = {
   newsletterJid: "120363319098372999@newsletter",
   newsletterName: "𝐒𝐔𝐁𝐙𝐄𝐑𝐎 𝐌𝐃 𝐕7",
   serverMessageId: -1,
@@ -35,18 +35,18 @@ const options = {
 const options2 = {
   forwardingScore: 1,
   isForwarded: true,
-  forwardedNewsletterMessageInfo: options,
+  forwardedNewsletterMessageInfo: newsletterInfo,
 };
 const options3 = {
   contextInfo: options2,
 };
 const options32 = options3;
-async function fileHelper() {
+async function loadData() {
   try {
-    if (flag) {
-      const getSetting = await lightweightStore.getSetting("global", "autoStatus");
+    if (useDatabase) {
+      const setting = await lightweightStore.getSetting("global", "autoStatus");
       return (
-        getSetting || {
+        setting || {
           enabled: false,
           reactOn: false,
         }
@@ -67,23 +67,23 @@ async function fileHelper() {
     };
   }
 }
-async function fileHelper2(arg) {
+async function saveData(data) {
   try {
-    if (flag) {
-      await lightweightStore.saveSetting("global", "autoStatus", arg);
+    if (useDatabase) {
+      await lightweightStore.saveSetting("global", "autoStatus", data);
     } else {
-      fs.writeFileSync(dataFileResult, JSON.stringify(arg, null, 2));
+      fs.writeFileSync(dataFileResult, JSON.stringify(data, null, 2));
     }
   } catch (err) {
     console.error("Error writing auto status config:", err);
   }
 }
 async function fn() {
-  const enabled = await fileHelper();
+  const enabled = await loadData();
   return enabled.enabled;
 }
 async function fn2() {
-  const reactOn = await fileHelper();
+  const reactOn = await loadData();
   return reactOn.reactOn;
 }
 async function sendHelper(sock, arg) {
@@ -115,15 +115,15 @@ async function sendHelper(sock, arg) {
     console.error("❌ Error reacting to status:", err.message);
   }
 }
-async function timeHelper(sock, arg) {
+async function timeHelper(sock, msg) {
   try {
     const value = await fn();
     if (!value) {
       return;
     }
     await new Promise((resolve) => setTimeout(resolve, 1000));
-    if (arg.messages && arg.messages.length > 0) {
-      const key = arg.messages[0];
+    if (msg.messages && msg.messages.length > 0) {
+      const key = msg.messages[0];
       if (key.key && key.key.remoteJid === "status@broadcast") {
         try {
           await sock.readMessages([key.key]);
@@ -141,32 +141,32 @@ async function timeHelper(sock, arg) {
         return;
       }
     }
-    if (arg.key && arg.key.remoteJid === "status@broadcast") {
+    if (msg.key && msg.key.remoteJid === "status@broadcast") {
       try {
-        await sock.readMessages([arg.key]);
+        await sock.readMessages([msg.key]);
         console.log("✅ Viewed status from key");
-        await sendHelper(sock, arg.key);
+        await sendHelper(sock, msg.key);
       } catch (err) {
         if (err.message?.includes("rate-overlimit")) {
           console.log("⚠️ Rate limit hit, waiting before retrying...");
           await new Promise((resolve) => setTimeout(resolve, 2000));
-          await sock.readMessages([arg.key]);
+          await sock.readMessages([msg.key]);
         } else {
           throw err;
         }
       }
       return;
     }
-    if (arg.reaction && arg.reaction.key.remoteJid === "status@broadcast") {
+    if (msg.reaction && msg.reaction.key.remoteJid === "status@broadcast") {
       try {
-        await sock.readMessages([arg.reaction.key]);
+        await sock.readMessages([msg.reaction.key]);
         console.log("✅ Viewed status from reaction");
-        await sendHelper(sock, arg.reaction.key);
+        await sendHelper(sock, msg.reaction.key);
       } catch (err) {
         if (err.message?.includes("rate-overlimit")) {
           console.log("⚠️ Rate limit hit, waiting before retrying...");
           await new Promise((resolve) => setTimeout(resolve, 2000));
-          await sock.readMessages([arg.reaction.key]);
+          await sock.readMessages([msg.reaction.key]);
         } else {
           throw err;
         }
@@ -183,11 +183,11 @@ module.exports = {
   description: "Automatically view and react to WhatsApp statuses",
   usage: ".autostatus <on|off|react on|react off>",
   ownerOnly: true,
-  async handler(sock, msg, length, extra) {
+  async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
     try {
-      const value = await fileHelper();
-      if (!length || length.length === 0) {
+      const value = await loadData();
+      if (!args || args.length === 0) {
         const value2 = value.enabled ? "✅ Enabled" : "❌ Disabled";
         const value3 = value.reactOn ? "✅ Enabled" : "❌ Disabled";
         const sendOptions = {
@@ -200,7 +200,7 @@ module.exports = {
               "🔄 *Auto Status Settings*\n\n" +
               ("📱 *Auto Status View:* " + value2 + "\n") +
               ("💫 *Status Reactions:* " + value3 + "\n") +
-              ("🗄️ *Storage:* " + (flag ? "Database" : "File System") + "\n\n") +
+              ("🗄️ *Storage:* " + (useDatabase ? "Database" : "File System") + "\n\n") +
               "*Commands:*\n• `.autostatus on` - Enable auto view\n• `.autostatus off` - Disable auto view\n• `.autostatus react on` - Enable reaction\n• `.autostatus react off` - Disable reaction",
             ...options32,
           },
@@ -208,10 +208,10 @@ module.exports = {
         );
         return;
       }
-      const lower = length[0].toLowerCase();
+      const lower = args[0].toLowerCase();
       if (lower === "on") {
         value.enabled = true;
-        await fileHelper2(value);
+        await saveData(value);
         const content = {
           text: "✅ *Auto status view enabled!*\n\nBot will now automatically view all contact statuses.",
           ...options32,
@@ -222,7 +222,7 @@ module.exports = {
         await sock.sendMessage(chatId, content, sendOptions);
       } else if (lower === "off") {
         value.enabled = false;
-        await fileHelper2(value);
+        await saveData(value);
         const sendOptions = {
           quoted: msg,
         };
@@ -235,7 +235,7 @@ module.exports = {
           sendOptions,
         );
       } else if (lower === "react") {
-        if (!length[1]) {
+        if (!args[1]) {
           const sendOptions = {
             quoted: msg,
           };
@@ -249,10 +249,10 @@ module.exports = {
           );
           return;
         }
-        const lower2 = length[1].toLowerCase();
+        const lower2 = args[1].toLowerCase();
         if (lower2 === "on") {
           value.reactOn = true;
-          await fileHelper2(value);
+          await saveData(value);
           const sendOptions = {
             quoted: msg,
           };
@@ -266,7 +266,7 @@ module.exports = {
           );
         } else if (lower2 === "off") {
           value.reactOn = false;
-          await fileHelper2(value);
+          await saveData(value);
           const sendOptions = {
             quoted: msg,
           };
@@ -320,6 +320,6 @@ module.exports = {
   isAutoStatusEnabled: fn,
   isStatusReactionEnabled: fn2,
   reactToStatus: sendHelper,
-  readConfig: fileHelper,
-  writeConfig: fileHelper2,
+  readConfig: loadData,
+  writeConfig: saveData,
 };

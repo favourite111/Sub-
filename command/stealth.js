@@ -7,23 +7,23 @@ module.exports = {
   description: "Toggle online status - bot will not send presence updates if off",
   usage: ".stealth <on|off>",
   ownerOnly: true,
-  async handler(sock, quoted, args, arg) {
-    const { chatId } = arg;
-    const search = args[0]?.toLowerCase();
-    if (!search || !["on", "off"].includes(search)) {
-      const getSettingResult = await lightweightStore.getSetting("global", "stealthMode");
-      const value = getSettingResult?.enabled ? "ON" : "OFF";
+  async handler(sock, quoted, args, extra) {
+    const { chatId } = extra;
+    const option = args[0]?.toLowerCase();
+    if (!option || !["on", "off"].includes(option)) {
+      const setting = await lightweightStore.getSetting("global", "stealthMode");
+      const value = setting?.enabled ? "ON" : "OFF";
       let text = "";
       try {
         const getSettingResult2 = await lightweightStore.getSetting("global", "autotyping");
-        if (getSettingResult2?.enabled && getSettingResult?.enabled) {
+        if (getSettingResult2?.enabled && setting?.enabled) {
           text = "\n\n⚠️ *Autotyping is enabled* but will be blocked by stealth mode.";
         }
       } catch (err) {}
       let text2 = "";
       try {
         const getSettingResult2 = await lightweightStore.getSetting("global", "autoread");
-        if (getSettingResult2?.enabled && getSettingResult?.enabled) {
+        if (getSettingResult2?.enabled && setting?.enabled) {
           text2 = "\n⚠️ *Autoread is enabled* but will be blocked by stealth mode.";
         }
       } catch (err) {}
@@ -40,7 +40,7 @@ module.exports = {
       };
       return await sock.sendMessage(chatId, content, sendOptions);
     }
-    const value = search === "on";
+    const value = option === "on";
     const options = {
       enabled: value,
     };
@@ -48,11 +48,11 @@ module.exports = {
     let text = "";
     if (value) {
       try {
-        const getSettingResult = await lightweightStore.getSetting("global", "autotyping");
+        const setting = await lightweightStore.getSetting("global", "autotyping");
         const getSettingResult2 = await lightweightStore.getSetting("global", "autoread");
-        if (getSettingResult?.enabled || getSettingResult2?.enabled) {
+        if (setting?.enabled || getSettingResult2?.enabled) {
           text = "\n\n*⚠️ Note:*\n";
-          if (getSettingResult?.enabled) {
+          if (setting?.enabled) {
             text += "• Autotyping is enabled but will be blocked\n";
           }
           if (getSettingResult2?.enabled) {

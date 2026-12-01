@@ -27,8 +27,8 @@ module.exports = {
       text = args.pop();
     }
     const trimmed = args.join(" ").trim();
-    const joinedPath = path.join(process.cwd(), "tmp", "tts-" + Date.now() + ".mp3");
-    const dirnameResult = path.dirname(joinedPath);
+    const dirPath = path.join(process.cwd(), "tmp", "tts-" + Date.now() + ".mp3");
+    const dirnameResult = path.dirname(dirPath);
     if (!fs.existsSync(dirnameResult)) {
       fs.mkdirSync(dirnameResult, {
         recursive: true,
@@ -37,7 +37,7 @@ module.exports = {
     try {
       await new Promise((resolve, reject) => {
         const gSpeak2 = new gSpeak(trimmed, text);
-        gSpeak2.save(joinedPath, (arg) => {
+        gSpeak2.save(dirPath, (arg) => {
           if (arg) {
             reject(arg);
           } else {
@@ -46,7 +46,7 @@ module.exports = {
         });
       });
       const options = {
-        url: joinedPath,
+        url: dirPath,
       };
       const options2 = {
         audio: options,
@@ -67,8 +67,8 @@ module.exports = {
       };
       await sock.sendMessage(chatId, content, sendOptions);
     } finally {
-      if (fs.existsSync(joinedPath)) {
-        fs.unlinkSync(joinedPath);
+      if (fs.existsSync(dirPath)) {
+        fs.unlinkSync(dirPath);
       }
     }
   },

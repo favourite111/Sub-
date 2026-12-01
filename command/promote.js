@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-async function sendHelper(sock, arg, args, arg2) {
+async function sendHelper(sock, chatId, args, arg2) {
   try {
     if (!Array.isArray(args) || args.length === 0) {
       return;
@@ -35,7 +35,7 @@ async function sendHelper(sock, arg, args, arg2) {
       text: value2,
       mentions: mapped,
     };
-    await sock.sendMessage(arg, content);
+    await sock.sendMessage(chatId, content);
   } catch (err) {
     console.error("Error handling promotion event:", err);
   }
@@ -48,8 +48,8 @@ module.exports = {
   usage: ".promote [@user] or reply to message",
   groupOnly: true,
   adminOnly: true,
-  async handler(sock, message, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, message, args, extra) {
+    const { chatId, channelInfo } = extra;
     let items = [];
     const mentionedJid = message.message?.extendedTextMessage?.contextInfo?.mentionedJid;
     if (mentionedJid && mentionedJid.length > 0) {
@@ -71,19 +71,19 @@ module.exports = {
     try {
       await sock.groupParticipantsUpdate(chatId, items, "promote");
       const allResult = await Promise.all(
-        items.map(async (item) => {
-          return "@" + item.split("@")[0];
+        items.map(async (senderId) => {
+          return "@" + senderId.split("@")[0];
         }),
       );
       const id = sock.user.id;
-      const value =
+      const number =
         "*『 GROUP PROMOTION 』*\n\n" +
         ("👥 *Promoted User" + (items.length > 1 ? "s" : "") + ":*\n") +
         (allResult.map((item) => "• " + item).join("\n") + "\n\n") +
         ("👑 *Promoted By:* @" + id.split("@")[0] + "\n\n") +
         ("📅 *Date:* " + new Date().toLocaleString());
       const content = {
-        text: value,
+        text: number,
         mentions: [...items, id],
         ...channelInfo,
       };

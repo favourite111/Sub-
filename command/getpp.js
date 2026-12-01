@@ -5,24 +5,24 @@ module.exports = {
   category: "general",
   description: "Get user profile picture",
   usage: ".getpp @user or reply or number",
-  async handler(sock, msg, arg, arg2) {
+  async handler(sock, msg, args, arg2) {
     const remoteJid = msg.key.remoteJid;
     const endsWith = remoteJid.endsWith("@g.us");
-    let endsWith2;
+    let targetJid;
     let text = "Unknown";
     let text2 = "";
     const contextInfo = msg.message?.extendedTextMessage?.contextInfo;
     if (contextInfo?.mentionedJid?.[0]) {
-      endsWith2 = contextInfo.mentionedJid[0];
+      targetJid = contextInfo.mentionedJid[0];
     } else if (contextInfo?.participant) {
-      endsWith2 = contextInfo.participant;
+      targetJid = contextInfo.participant;
       if (contextInfo.pushName) {
         text = contextInfo.pushName;
       }
-    } else if (arg[0]) {
-      const replaced = arg[0].replace(/[^0-9]/g, "");
-      if (replaced.length >= 10) {
-        endsWith2 = replaced + "@s.whatsapp.net";
+    } else if (args[0]) {
+      const cleanNumber = args[0].replace(/[^0-9]/g, "");
+      if (cleanNumber.length >= 10) {
+        targetJid = cleanNumber + "@s.whatsapp.net";
         text = "";
       } else {
         const sendOptions = {
@@ -49,11 +49,11 @@ module.exports = {
       );
     }
     try {
-      let endsWith22 = endsWith2;
-      if (endsWith2.endsWith("@lid") && endsWith) {
+      let endsWith22 = targetJid;
+      if (targetJid.endsWith("@lid") && endsWith) {
         const groupMetadataResult = await sock.groupMetadata(remoteJid);
         const found = groupMetadataResult.participants.find(
-          (item) => item.lid === endsWith2 || item.id === endsWith2,
+          (item) => item.lid === targetJid || item.id === targetJid,
         );
         if (found?.id) {
           endsWith22 = found.id;

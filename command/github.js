@@ -71,12 +71,12 @@ module.exports = {
         text2 += "┃ 🏷️ *Topics:* " + jsonResult.topics.map((item) => "#" + item).join(", ") + "\n";
       }
       text2 += "┃\n╰━━━━━━━━━━━━━━━━━━━━━━━━━━━┈\n";
-      const joinedPath = path.join(process.cwd(), "assets/thumb.png");
-      const exists = fs.existsSync(joinedPath);
+      const filePath = path.join(process.cwd(), "assets/thumb.png");
+      const exists = fs.existsSync(filePath);
       const options2 = {
         url: text,
       };
-      const value = exists ? fs.readFileSync(joinedPath) : options2;
+      const value = exists ? fs.readFileSync(filePath) : options2;
       await sendButtons(
         sock,
         chatId,

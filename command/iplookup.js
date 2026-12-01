@@ -8,8 +8,8 @@ module.exports = {
   usage: ".ip <address/domain>",
   async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
-    const arg = args[0];
-    if (!arg) {
+    const option = args[0];
+    if (!option) {
       return await sock.sendMessage(chatId, {
         text: "Enter an IP or Domain (e.g., google.com).",
       });
@@ -17,7 +17,7 @@ module.exports = {
     try {
       const cached = await axios.get(
         "http://ip-api.com/json/" +
-          arg +
+          option +
           "?fields=status,message,country,regionName,city,zip,isp,org,as,query",
       );
       const data = cached.data;

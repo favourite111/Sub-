@@ -7,8 +7,8 @@ module.exports = {
   category: "music",
   description: "Search YouTube",
   usage: ".yts [query]",
-  async handler(sock, msg, args, arg) {
-    const { chatId } = arg;
+  async handler(sock, msg, args, extra) {
+    const { chatId } = extra;
     const joined = args.join(" ");
     if (!joined) {
       const sendOptions = {

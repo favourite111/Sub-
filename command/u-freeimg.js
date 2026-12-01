@@ -41,13 +41,13 @@ module.exports = {
       for await (const value of stream) {
         fromResult = Buffer.concat([fromResult, value]);
       }
-      const joinedPath = path.join("./temp");
-      if (!fs.existsSync(joinedPath)) {
-        fs.mkdirSync(joinedPath, {
+      const dirPath = path.join("./temp");
+      if (!fs.existsSync(dirPath)) {
+        fs.mkdirSync(dirPath, {
           recursive: true,
         });
       }
-      const joinedPath2 = path.join(joinedPath, "freeimage_" + Date.now() + ".jpg");
+      const joinedPath2 = path.join(dirPath, "freeimage_" + Date.now() + ".jpg");
       fs.writeFileSync(joinedPath2, fromResult);
       const uploadToFreeimageResult = await uploadToFreeimage(joinedPath2);
       const sendOptions2 = {

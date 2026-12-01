@@ -6,9 +6,9 @@ module.exports = {
   category: "stalk",
   description: "Lookup Telegram channel or user",
   usage: ".tgstalk <username>",
-  async handler(sock, msg, length, extra) {
+  async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
-    if (!length.length) {
+    if (!args.length) {
       const sendOptions = {
         quoted: msg,
       };
@@ -20,9 +20,9 @@ module.exports = {
         sendOptions,
       );
     }
-    const value = length[0];
+    const option = args[0];
     try {
-      const text = "https://discardapi.onrender.com/api/stalk/telegram?apikey=guru&url=" + value;
+      const text = "https://discardapi.onrender.com/api/stalk/telegram?apikey=guru&url=" + option;
       const { data } = await axios.get(text, {
         timeout: 45000,
         headers: {
@@ -47,7 +47,7 @@ module.exports = {
         "📱 *Telegram Info*\n\n" +
         ("👤 Title: " + (result.title || "N/A") + "\n") +
         ("📝 Description: " + (result.description || "N/A") + "\n") +
-        ("🔗 Link: " + (result.url || "https://t.me/" + value));
+        ("🔗 Link: " + (result.url || "https://t.me/" + option));
       if (image_url) {
         const options = {
           url: image_url,

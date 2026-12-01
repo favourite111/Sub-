@@ -1,37 +1,37 @@
 // Powered by Mr Frank
 const { channelInfo } = require("../utils/messageConfig.js");
-const callback = (arg) => {
-  if (!arg) {
+const callback = (senderId) => {
+  if (!senderId) {
     return null;
   }
-  const length = arg
+  const length = senderId
     .replace("@s.whatsapp.net", "")
     .replace("@lid", "")
     .replace("@g.us", "")
     .split(":")[0];
-  if (length.length < 10 && arg.includes("@lid")) {
+  if (length.length < 10 && senderId.includes("@lid")) {
     return null;
   }
   return length;
 };
-const callback2 = async (split, store, trim) => {
+const number = async (senderId, store, text) => {
   try {
-    if (trim?.trim()) {
-      return trim.trim();
+    if (text?.trim()) {
+      return text.trim();
     }
-    if (store.store?.contacts?.[split]) {
-      const value = store.store.contacts[split];
+    if (store.store?.contacts?.[senderId]) {
+      const value = store.store.contacts[senderId];
       if (value.name || value.notify) {
         return value.name || value.notify;
       }
     }
-    const callbackResult = callback(split);
+    const callbackResult = callback(senderId);
     if (callbackResult && callbackResult.length >= 10) {
       return "+" + callbackResult;
     }
-    return split.split("@")[0].split(":")[0];
+    return senderId.split("@")[0].split(":")[0];
   } catch {
-    return split.split("@")[0].split(":")[0];
+    return senderId.split("@")[0].split(":")[0];
   }
 };
 const items = [
@@ -110,9 +110,9 @@ module.exports = {
         value2 =
           (await sock.getName(participant)) || "+" + participant.replace("@s.whatsapp.net", "");
       }
-      const value3 = Math.floor(Math.random() * 3) + 3;
+      const picked = Math.floor(Math.random() * 3) + 3;
       const items2 = [];
-      while (items2.length < value3) {
+      while (items2.length < picked) {
         const search = items[Math.floor(Math.random() * items.length)];
         if (!items2.includes(search)) {
           items2.push(search);

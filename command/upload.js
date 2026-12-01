@@ -123,7 +123,7 @@ module.exports = {
         quoted: msg,
       };
       const sentMessage = await sock.sendMessage(chatId, content2, sendOptions);
-      const options3 = {
+      const messageKey = {
         remoteJid: chatId,
         id: stanzaId,
         fromMe: false,
@@ -131,14 +131,14 @@ module.exports = {
           msg.message?.extendedTextMessage?.contextInfo?.participant || msg.key.participant,
       };
       const pollMessage = {
-        key: options3,
+        key: messageKey,
         message: quotedMessage,
       };
-      const downloadMediaMessageResult = await downloadMediaMessage(pollMessage, "buffer", {});
-      if (!downloadMediaMessageResult) {
+      const mediaBuffer = await downloadMediaMessage(pollMessage, "buffer", {});
+      if (!mediaBuffer) {
         throw new Error("Failed to download media");
       }
-      const value = mathHelper(downloadMediaMessageResult.length);
+      const value = mathHelper(mediaBuffer.length);
       const content3 = {
         text:
           "📤 *Uploading to CDN...*\n\n📁 *Type:* " +
@@ -150,7 +150,7 @@ module.exports = {
       };
       await sock.sendMessage(chatId, content3);
       filePath = path.join(os.tmpdir(), "cdn_" + Date.now());
-      fs_extra.writeFileSync(filePath, downloadMediaMessageResult);
+      fs_extra.writeFileSync(filePath, mediaBuffer);
       const value2 = fn(text2);
       let value3;
       const trimmed = args.join(" ").trim();

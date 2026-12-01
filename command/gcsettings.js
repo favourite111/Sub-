@@ -21,8 +21,8 @@ module.exports = {
       };
       return await sock.sendMessage(chatId, content, sendOptions);
     }
-    const value = args[0]?.toLowerCase();
-    if (!value) {
+    const option = args[0]?.toLowerCase();
+    if (!option) {
       const sendOptions = {
         quoted: msg,
       };
@@ -53,10 +53,10 @@ module.exports = {
         label: "🔓 Everyone can edit group info",
       },
     };
-    const value2 = options2[value];
+    const value2 = options2[option];
     if (!value2) {
       const content = {
-        text: "❌ Unknown setting: *" + value + "*\n\nUse `.groupsettings` to see options.",
+        text: "❌ Unknown setting: *" + option + "*\n\nUse `.groupsettings` to see options.",
         ...options,
       };
       const sendOptions = {

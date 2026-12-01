@@ -22,8 +22,8 @@ function fn(command) {
   });
 }
 async function fileHelper() {
-  const joinedPath = path.join(process.cwd(), ".git");
-  if (!fs.existsSync(joinedPath)) {
+  const filePath = path.join(process.cwd(), ".git");
+  if (!fs.existsSync(filePath)) {
     return false;
   }
   try {
@@ -57,18 +57,18 @@ async function fn2() {
   };
   return options;
 }
-function fn3(startsWith, filePath, arg = new Set()) {
+function fn3(senderId, filePath, arg = new Set()) {
   return new Promise((resolve, reject) => {
     try {
-      if (arg.has(startsWith) || arg.size > 5) {
+      if (arg.has(senderId) || arg.size > 5) {
         return reject(new Error("Too many redirects"));
       }
-      arg.add(startsWith);
-      const startsWith2 = startsWith.startsWith("https://");
+      arg.add(senderId);
+      const startsWith2 = senderId.startsWith("https://");
       const createRequireResultResult = createRequireResult("http");
       const value = startsWith2 ? https : createRequireResultResult;
       const cached = value.get(
-        startsWith,
+        senderId,
         {
           headers: {
             "User-Agent": "MegaBot-Updater/1.0",
@@ -81,7 +81,7 @@ function fn3(startsWith, filePath, arg = new Set()) {
             if (!location) {
               return reject(new Error("HTTP " + arg2.statusCode + " without Location"));
             }
-            const text = new URL(location, startsWith).toString();
+            const text = new URL(location, senderId).toString();
             arg2.resume();
             return fn3(text, filePath, arg).then(resolve).catch(reject);
           }
@@ -137,7 +137,7 @@ async function fn4(arg, replace) {
     "No system unzip tool found (unzip/7z/busybox). Git mode is recommended on this panel.",
   );
 }
-function fileHelper2(pathPart, filePath, includes = [], pathPart2 = "", push = []) {
+function ensureDataFile(pathPart, filePath, includes = [], pathPart2 = "", push = []) {
   if (!fs.existsSync(filePath)) {
     fs.mkdirSync(filePath, {
       recursive: true,
@@ -147,42 +147,42 @@ function fileHelper2(pathPart, filePath, includes = [], pathPart2 = "", push = [
     if (includes.includes(search)) {
       continue;
     }
-    const joinedPath = path.join(pathPart, search);
+    const dirPath = path.join(pathPart, search);
     const joinedPath2 = path.join(filePath, search);
-    const lstatSyncResult = fs.lstatSync(joinedPath);
+    const lstatSyncResult = fs.lstatSync(dirPath);
     if (lstatSyncResult.isDirectory()) {
-      fileHelper2(joinedPath, joinedPath2, includes, path.join(pathPart2, search), push);
+      ensureDataFile(dirPath, joinedPath2, includes, path.join(pathPart2, search), push);
     } else {
-      fs.copyFileSync(joinedPath, joinedPath2);
+      fs.copyFileSync(dirPath, joinedPath2);
       if (push) {
         push.push(path.join(pathPart2, search).replace(/\\/g, "/"));
       }
     }
   }
 }
-async function fileHelper3(arg, arg2, arg3, arg4) {
+async function ensureSessionDir(arg, arg2, arg3, arg4) {
   const trimmed = (arg4 || config.updateZipUrl || process.env.UPDATE_ZIP_URL || "").trim();
   if (!trimmed) {
     throw new Error("No ZIP URL configured. Set config.updateZipUrl or UPDATE_ZIP_URL env.");
   }
-  const joinedPath = path.join(process.cwd(), "temp");
-  if (!fs.existsSync(joinedPath)) {
-    fs.mkdirSync(joinedPath, {
+  const dirPath = path.join(process.cwd(), "temp");
+  if (!fs.existsSync(dirPath)) {
+    fs.mkdirSync(dirPath, {
       recursive: true,
     });
   }
-  const joinedPath2 = path.join(joinedPath, "update.zip");
-  await fn3(trimmed, joinedPath2);
-  const joinedPath3 = path.join(joinedPath, "update_extract");
+  const filePath = path.join(dirPath, "update.zip");
+  await fn3(trimmed, filePath);
+  const joinedPath3 = path.join(dirPath, "update_extract");
   if (fs.existsSync(joinedPath3)) {
     fs.rmSync(joinedPath3, {
       recursive: true,
       force: true,
     });
   }
-  await fn4(joinedPath2, joinedPath3);
-  const [item] = fs.readdirSync(joinedPath3).map((item2) => path.join(joinedPath3, item2));
-  const value = fs.existsSync(item) && fs.lstatSync(item).isDirectory() ? item : joinedPath3;
+  await fn4(filePath, joinedPath3);
+  const [files] = fs.readdirSync(joinedPath3).map((item2) => path.join(joinedPath3, item2));
+  const value = fs.existsSync(files) && fs.lstatSync(files).isDirectory() ? files : joinedPath3;
   const items = [
     "node_modules",
     ".git",
@@ -201,7 +201,7 @@ async function fileHelper3(arg, arg2, arg3, arg4) {
     value2 = value4 && value4.ownerNumber ? String(value4.ownerNumber) : null;
     value3 = value4 && value4.botOwner ? String(value4.botOwner) : null;
   } catch {}
-  fileHelper2(value, process.cwd(), items, "", items2);
+  ensureDataFile(value, process.cwd(), items, "", items2);
   if (value2) {
     try {
       const joinedPath4 = path.join(process.cwd(), "config.js");
@@ -225,7 +225,7 @@ async function fileHelper3(arg, arg2, arg3, arg4) {
     });
   } catch {}
   try {
-    fs.rmSync(joinedPath2, {
+    fs.rmSync(filePath, {
       force: true,
     });
   } catch {}
@@ -267,8 +267,8 @@ module.exports = {
   description: "Update bot from git or zip without stopping",
   usage: ".update [zip_url]",
   ownerOnly: true,
-  async handler(sock, quoted, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId, channelInfo } = extra;
     try {
       const content = {
         text: "🔄 Updating the bot, please wait…",
@@ -303,7 +303,7 @@ module.exports = {
         await fn("npm install --no-audit --no-fund");
       } else {
         const arg2 = args[0] || null;
-        const { copiedFiles } = await fileHelper3(sock, chatId, quoted, arg2);
+        const { copiedFiles } = await ensureSessionDir(sock, chatId, quoted, arg2);
         text = "✅ Updated from ZIP!\n\n";
         text += "📁 Files updated: " + copiedFiles.length + "\n\n";
         if (copiedFiles.length > 0) {

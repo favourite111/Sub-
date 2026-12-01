@@ -8,8 +8,8 @@ module.exports = {
   description: "Check bot status and system info",
   usage: ".alive",
   isPrefixless: true,
-  async handler(sock, quoted, args, arg) {
-    const { chatId, config } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId, config } = extra;
     try {
       let number = Math.floor(process.uptime());
       const number2 = Math.floor(number / 86400);
@@ -57,7 +57,7 @@ module.exports = {
         ("> *⚙️ Platform:* _" + platformResult + " (" + archResult + ")_\n") +
         ("> *🟢 Node.js:* _" + version + "_\n\n") +
         "*━━━━━━━━━━━━━━━━━━━━━━━*\n> 🛠️ _Developed by *Mr Frank*_\n> 💬 _Powered by *SUBZERO MD*_";
-      const options = {
+      const newsletterInfo = {
         newsletterJid: "120363319098372999@newsletter",
         newsletterName: "𝐒𝐔𝐁𝐙𝐄𝐑𝐎 𝐌𝐃 𝐕7",
         serverMessageId: -1,
@@ -65,7 +65,7 @@ module.exports = {
       const options2 = {
         forwardingScore: 999,
         isForwarded: true,
-        forwardedNewsletterMessageInfo: options,
+        forwardedNewsletterMessageInfo: newsletterInfo,
       };
       const content = {
         text,

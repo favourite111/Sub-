@@ -1,12 +1,12 @@
 // Powered by Mr Frank
 const tictactoe = require("../utils/tictactoe.js");
 const options = {};
-async function handleTicTacToeMove(sock, arg, split, number) {
+async function handleTicTacToeMove(sock, chatId, senderId, number) {
   try {
     const found = Object.values(options).find(
       (item) =>
         item.id.startsWith("tictactoe") &&
-        [item.game.playerX, item.game.playerO].includes(split) &&
+        [item.game.playerX, item.game.playerO].includes(senderId) &&
         item.state === "PLAYING",
     );
     if (!found) {
@@ -16,17 +16,17 @@ async function handleTicTacToeMove(sock, arg, split, number) {
     if (!test && !/^[1-9]$/.test(number)) {
       return;
     }
-    if (split !== found.game.currentTurn && !test) {
-      await sock.sendMessage(arg, {
+    if (senderId !== found.game.currentTurn && !test) {
+      await sock.sendMessage(chatId, {
         text: "❌ Not your turn!",
       });
       return;
     }
     const value = test
       ? true
-      : found.game.turn(split === found.game.playerO, parseInt(number, 10) - 1);
+      : found.game.turn(senderId === found.game.playerO, parseInt(number, 10) - 1);
     if (!value) {
-      await sock.sendMessage(arg, {
+      await sock.sendMessage(chatId, {
         text: "❌ Invalid move! That position is already taken.",
       });
       return;
@@ -48,15 +48,15 @@ async function handleTicTacToeMove(sock, arg, split, number) {
     };
     const mapped = found.game.render().map((item) => options2[item] || item);
     if (test) {
-      winner = split === found.game.playerX ? found.game.playerO : found.game.playerX;
-      await sock.sendMessage(arg, {
+      winner = senderId === found.game.playerX ? found.game.playerO : found.game.playerX;
+      await sock.sendMessage(chatId, {
         text:
           "🏳️ @" +
-          split.split("@")[0] +
+          senderId.split("@")[0] +
           " has surrendered! @" +
           winner.split("@")[0] +
           " wins the game!",
-        mentions: [split, winner],
+        mentions: [senderId, winner],
       });
       delete options[found.id];
       return;
@@ -71,7 +71,7 @@ async function handleTicTacToeMove(sock, arg, split, number) {
         "🎲 Turn: @" +
         found.game.currentTurn.split("@")[0] +
         " (" +
-        (split === found.game.playerX ? "❎" : "⭕") +
+        (senderId === found.game.playerX ? "❎" : "⭕") +
         ")";
     }
     const text =
@@ -168,7 +168,7 @@ module.exports = {
           9: "9️⃣",
         };
         const mapped = found.game.render().map((item) => options2[item] || item);
-        const text =
+        const number =
           "\n🎮 *TicTacToe Game Started!*\n\nWaiting for @" +
           found.game.currentTurn.split("@")[0] +
           " to play...\n\n" +
@@ -181,7 +181,7 @@ module.exports = {
           found.id +
           "\n▢ *Rules:*\n• Make 3 rows of symbols vertically, horizontally or diagonally to win\n• Type a number (1-9) to place your symbol\n• Type *surrender* to give up\n";
         const content = {
-          text,
+          number,
           mentions: [found.game.currentTurn, found.game.playerX, found.game.playerO],
         };
         const sendOptions = {

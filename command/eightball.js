@@ -32,9 +32,9 @@ module.exports = {
         "My reply is no.",
         "Signs point to yes.",
       ];
-      const value = items[Math.floor(Math.random() * items.length)];
+      const picked = items[Math.floor(Math.random() * items.length)];
       const content = {
-        text: "🎱 *Question:* " + joined + "\n\n*Answer:* " + value,
+        text: "🎱 *Question:* " + joined + "\n\n*Answer:* " + picked,
       };
       const sendOptions = {
         quoted: msg,

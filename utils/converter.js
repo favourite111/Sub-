@@ -5,14 +5,14 @@ const { spawn } = require("child_process");
 function ffmpeg(buffer, args = [], extension = "", extension2 = "") {
   return new Promise(async (resolve, cb) => {
     try {
-      const joinedPath = path.join(process.cwd(), "temp", +new Date() + "." + extension);
-      const filePath = joinedPath + "." + extension2;
-      await fs.promises.writeFile(joinedPath, buffer);
-      spawn("ffmpeg", ["-y", "-i", joinedPath, ...args, filePath])
+      const dirPath = path.join(process.cwd(), "temp", +new Date() + "." + extension);
+      const filePath = dirPath + "." + extension2;
+      await fs.promises.writeFile(dirPath, buffer);
+      spawn("ffmpeg", ["-y", "-i", dirPath, ...args, filePath])
         .on("error", cb)
         .on("close", async (code) => {
           try {
-            await fs.promises.unlink(joinedPath);
+            await fs.promises.unlink(dirPath);
             if (code !== 0) {
               return cb(code);
             }

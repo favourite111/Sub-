@@ -23,7 +23,7 @@ module.exports = {
     let items = [];
     try {
       const keys = Object.keys(sock.store?.chats || {});
-      items = keys.filter((item) => item.endsWith("@g.us"));
+      items = keys.filter((senderId) => senderId.endsWith("@g.us"));
     } catch (err) {
       console.error("[BROADCAST] Error getting groups:", err.message);
     }
@@ -50,7 +50,7 @@ module.exports = {
     let count2 = 0;
     for (const value of items) {
       try {
-        const options2 = {
+        const newsletterInfo = {
           newsletterJid: "120363319098372999@newsletter",
           newsletterName: "𝐒𝐔𝐁𝐙𝐄𝐑𝐎 𝐌𝐃 𝐕7",
           serverMessageId: -1,
@@ -58,7 +58,7 @@ module.exports = {
         const options3 = {
           forwardingScore: 1,
           isForwarded: true,
-          forwardedNewsletterMessageInfo: options2,
+          forwardedNewsletterMessageInfo: newsletterInfo,
         };
         const content2 = {
           text,

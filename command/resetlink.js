@@ -7,8 +7,8 @@ module.exports = {
   usage: ".resetlink",
   groupOnly: true,
   adminOnly: true,
-  async handler(sock, quoted, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId, channelInfo } = extra;
     try {
       const groupRevokeInviteResult = await sock.groupRevokeInvite(chatId);
       const content = {

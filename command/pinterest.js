@@ -2,14 +2,14 @@
 const axios = require("axios");
 const config = require("../config.js");
 const text = "https://api.princetechn.com/api/download/pinterestdl";
-const text2 = "prince";
+const apiKey = "prince";
 const footer = config.footer;
 const callback = (delay) => new Promise((resolve) => setTimeout(resolve, delay));
 const callback2 = async (arg, arg2 = 3) => {
   for (let count = 0; count < arg2; count++) {
     try {
       const options = {
-        apikey: text2,
+        apikey: apiKey,
         url: arg,
       };
       const options2 = {
@@ -102,7 +102,7 @@ module.exports = {
         (item) => item.format === "JPG" || item.type.includes("Thumbnail"),
       );
       const value = filtered2.length > 0 ? filtered2[0].download_url : null;
-      const value2 = Date.now() + "-" + Math.random().toString(36).substr(2, 9);
+      const now = Date.now() + "-" + Math.random().toString(36).substr(2, 9);
       let value3 =
         "📌 *Pinterest " +
         (filtered.length > 0 ? "Video" : "Content") +

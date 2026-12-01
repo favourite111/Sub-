@@ -41,15 +41,15 @@ module.exports = {
         );
         return;
       }
-      const joinedPath = path.join(text, "sticker_" + Date.now() + ".webp");
+      const dirPath = path.join(text, "sticker_" + Date.now() + ".webp");
       const joinedPath2 = path.join(text, "converted_image_" + Date.now() + ".png");
       const stream = await downloadContentFromMessage(quotedMessage.stickerMessage, "sticker");
       let fromResult = Buffer.from([]);
       for await (const value of stream) {
         fromResult = Buffer.concat([fromResult, value]);
       }
-      await fs2.writeFile(joinedPath, fromResult);
-      await sharp(joinedPath).toFormat("png").toFile(joinedPath2);
+      await fs2.writeFile(dirPath, fromResult);
+      await sharp(dirPath).toFormat("png").toFile(joinedPath2);
       const fileContents = await fs2.readFile(joinedPath2);
       const options = {
         image: fileContents,
@@ -59,7 +59,7 @@ module.exports = {
         quoted: msg,
       };
       await sock.sendMessage(chatId, options, sendOptions);
-      callback(joinedPath);
+      callback(dirPath);
       callback(joinedPath2);
     } catch (err) {
       console.error("SImage Command Error:", err);

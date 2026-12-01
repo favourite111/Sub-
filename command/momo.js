@@ -198,8 +198,8 @@ module.exports = {
   category: "info",
   description: "Mobile Money info for African networks (MTN, Airtel, M-Pesa, Wave, Orange)",
   usage: ".momo mtn\n.momo mpesa\n.momo airtel",
-  async handler(sock, quoted, args, arg) {
-    const { chatId, channelInfo, userMessage } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId, channelInfo, userMessage } = extra;
     let text = args[0]?.toLowerCase() || "";
     if (userMessage.includes("mpesa")) {
       text = "mpesa";
@@ -230,10 +230,10 @@ module.exports = {
       );
     }
     const found = Object.keys(options).find(
-      (item) =>
-        text.includes(item) ||
-        item.includes(text) ||
-        options[item].name.toLowerCase().includes(text),
+      (senderId) =>
+        text.includes(senderId) ||
+        senderId.includes(text) ||
+        options[senderId].name.toLowerCase().includes(text),
     );
     if (!found) {
       const sendOptions = {

@@ -2,15 +2,15 @@
 const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
 const fs = require("fs");
 const path = require("path");
-async function fileHelper(arg, extension) {
+async function saveData(arg, extension) {
   const stream = await downloadContentFromMessage(arg, extension);
   let fromResult = Buffer.from([]);
   for await (const value of stream) {
     fromResult = Buffer.concat([fromResult, value]);
   }
-  const joinedPath = path.join(__dirname, "../temp/", Date.now() + "." + extension);
-  fs.writeFileSync(joinedPath, fromResult);
-  return joinedPath;
+  const dirPath = path.join(__dirname, "../temp/", Date.now() + "." + extension);
+  fs.writeFileSync(dirPath, fromResult);
+  return dirPath;
 }
 module.exports = {
   command: "tag",
@@ -20,8 +20,8 @@ module.exports = {
   usage: ".tag [message] or reply to a message",
   groupOnly: true,
   adminOnly: true,
-  async handler(sock, message, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, message, args, extra) {
+    const { chatId, channelInfo } = extra;
     const groupMetadataResult = await sock.groupMetadata(chatId);
     const participants = groupMetadataResult.participants;
     const mapped = participants.map((item) => item.id);
@@ -30,7 +30,7 @@ module.exports = {
     if (quotedMessage) {
       let options = {};
       if (quotedMessage.imageMessage) {
-        const value = await fileHelper(quotedMessage.imageMessage, "image");
+        const value = await saveData(quotedMessage.imageMessage, "image");
         const options2 = {
           url: value,
         };
@@ -42,7 +42,7 @@ module.exports = {
         };
         options = options3;
       } else if (quotedMessage.videoMessage) {
-        const value = await fileHelper(quotedMessage.videoMessage, "video");
+        const value = await saveData(quotedMessage.videoMessage, "video");
         const options2 = {
           url: value,
         };
@@ -61,7 +61,7 @@ module.exports = {
         };
         options = content;
       } else if (quotedMessage.documentMessage) {
-        const value = await fileHelper(quotedMessage.documentMessage, "document");
+        const value = await saveData(quotedMessage.documentMessage, "document");
         const options2 = {
           url: value,
         };

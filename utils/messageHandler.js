@@ -32,33 +32,33 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL || !!process.env.DATABASE_URL;
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL || !!process.env.DATABASE_URL;
 const dataFileResult = dataFile("sticker_commands.json");
-function fn() {
+function getBotModeCached() {
   return cachedCall("botMode", 5000, () => lightweightStore.getBotMode());
 }
-function fn2() {
+function getStealthCached() {
   return cachedCall("stealthMode", 10000, () =>
     lightweightStore.getSetting("global", "stealthMode"),
   );
 }
-function fn3(arg) {
-  return cachedCall("banned:" + arg, 30000, () => isBanned(arg));
+function isBannedCached(jid) {
+  return cachedCall("banned:" + jid, 30000, () => isBanned(jid));
 }
-function fn4(arg) {
-  return cachedCall("sudo:" + arg, 30000, () => isSudo(arg));
+function isSudoCached(jid) {
+  return cachedCall("sudo:" + jid, 30000, () => isSudo(jid));
 }
-function fn5(arg, arg2, arg3) {
-  const text = "ownerSudo:" + arg;
-  const cacheGetResult = cacheGet(text);
+function isOwnerCached(senderJid, sock, chatId) {
+  const cacheKey = "ownerSudo:" + senderJid;
+  const cacheGetResult = cacheGet(cacheKey);
   if (cacheGetResult !== undefined) {
     return Promise.resolve(cacheGetResult);
   }
-  return isOwner(arg, arg2, arg3).then((arg4) => cacheSet(text, arg4, 30000));
+  return isOwner(senderJid, sock, chatId).then((isOwnerResult) => cacheSet(cacheKey, isOwnerResult, 30000));
 }
-async function fileHelper() {
+async function getStickerCommands() {
   return cachedCall("stickerCmds", 30000, async () => {
-    if (flag) {
+    if (useDatabase) {
       return (await lightweightStore.getSetting("global", "stickerCommands")) || {};
     }
     try {
@@ -71,14 +71,14 @@ async function fileHelper() {
     }
   });
 }
-function ignoreRejection(value) {
-  if (value && typeof value.catch === "function") {
-    value.catch(() => {});
+function ignoreRejection(promise) {
+  if (promise && typeof promise.catch === "function") {
+    promise.catch(() => {});
   }
 }
-async function handleMessages(sock, ev) {
+async function handleMessages(sock, event) {
   try {
-    const { messages, type } = ev;
+    const { messages, type } = event;
     if (type !== "notify") {
       return;
     }
@@ -93,9 +93,9 @@ async function handleMessages(sock, ev) {
       try {
         const newsletterServerId = message.newsletterServerId;
         if (newsletterServerId) {
-          const items = ["❤️", "👍", "😮", "😎", "💀"];
-          const value = items[Math.floor(Math.random() * items.length)];
-          await sock.newsletterReactMessage(chatId, newsletterServerId.toString(), value);
+          const emojiList = ["❤️", "👍", "😮", "😎", "💀"];
+          const picked = emojiList[Math.floor(Math.random() * emojiList.length)];
+          await sock.newsletterReactMessage(chatId, newsletterServerId.toString(), picked);
         }
       } catch (err) {}
       return;
@@ -115,8 +115,8 @@ async function handleMessages(sock, ev) {
     ignoreRejection(
       (async () => {
         try {
-          const enabled = await fn2();
-          if (!enabled?.enabled) {
+          const stealthEnabled = await getStealthCached();
+          if (!stealthEnabled?.enabled) {
             await handleAutoread(sock, message);
           }
         } catch {
@@ -149,9 +149,9 @@ async function handleMessages(sock, ev) {
     if (remoteJid?.includes("@lid") && sock.store?.contacts) {
       const contacts = sock.store.contacts;
       const found = Object.keys(contacts).find(
-        (item4) =>
-          contacts[item4]?.lid === remoteJid ||
-          contacts[item4]?.lid?.split(":")[0] === remoteJid.split("@")[0],
+        (contactJid) =>
+          contacts[contactJid]?.lid === remoteJid ||
+          contacts[contactJid]?.lid?.split(":")[0] === remoteJid.split("@")[0],
       );
       if (found?.includes("@s.whatsapp.net")) {
         remoteJid2 = found;
@@ -160,8 +160,8 @@ async function handleMessages(sock, ev) {
     if (chatId === "status@broadcast") {
       if (config.autoStatusReact === "true") {
         try {
-          const value = sock.decodeJid ? sock.decodeJid(sock.user.id) : sock.user.id;
-          const items = [
+          const ownJid = sock.decodeJid ? sock.decodeJid(sock.user.id) : sock.user.id;
+          const emojiList = [
             "❤️",
             "🌹",
             "😇",
@@ -202,12 +202,12 @@ async function handleMessages(sock, ev) {
             chatId,
             {
               react: {
-                text: items[Math.floor(Math.random() * items.length)],
+                text: emojiList[Math.floor(Math.random() * emojiList.length)],
                 key: message.key,
               },
             },
             {
-              statusJidList: [message.key.participant, value],
+              statusJidList: [message.key.participant, ownJid],
             },
           );
         } catch (err) {}
@@ -231,39 +231,39 @@ async function handleMessages(sock, ev) {
     if (message.message?.stickerMessage) {
       const fileSha256 = message.message.stickerMessage.fileSha256;
       if (fileSha256) {
-        const text = Buffer.from(fileSha256).toString("base64");
-        const value = await fileHelper();
-        if (value[text]) {
-          const text2 = value[text].text;
-          const [item, ...rest] = text2.split(" ");
-          let value2 = null;
-          let text3 = "";
-          for (const value3 of config.prefixes) {
-            value2 = commandHandler.getCommand((value3 + item).toLowerCase(), config.prefixes);
-            if (value2) {
-              text3 = value3;
+        const buffer = Buffer.from(fileSha256).toString("base64");
+        const stickerCommands = await getStickerCommands();
+        if (stickerCommands[buffer]) {
+          const commandText = stickerCommands[buffer].text;
+          const [commandName, ...rest] = commandText.split(" ");
+          let command = null;
+          let usedPrefix = "";
+          for (const prefix of config.prefixes) {
+            command = commandHandler.getCommand((prefix + commandName).toLowerCase(), config.prefixes);
+            if (command) {
+              usedPrefix = prefix;
               break;
             }
           }
-          if (value2) {
-            const [item2, item3] = await Promise.all([
-              fn3(remoteJid2),
-              fn5(remoteJid2, sock, chatId),
+          if (command) {
+            const [bannedResult, ownerOrSudoResult] = await Promise.all([
+              isBannedCached(remoteJid2),
+              isOwnerCached(remoteJid2, sock, chatId),
             ]);
-            if (item2) {
+            if (bannedResult) {
               return;
             }
-            const item32 = message.key.fromMe || item3;
-            const value3 = await fn();
-            const flag2 =
-              item32 ||
-              value3 === "public" ||
-              (value3 === "groups" && endsWithResult) ||
-              (value3 === "inbox" && !endsWithResult);
-            if (!flag2) {
+            const isPrivileged = message.key.fromMe || ownerOrSudoResult;
+            const botMode = await getBotModeCached();
+            const isAllowed =
+              isPrivileged ||
+              botMode === "public" ||
+              (botMode === "groups" && endsWithResult) ||
+              (botMode === "inbox" && !endsWithResult);
+            if (!isAllowed) {
               return;
             }
-            if (value2.ownerOnly && !message.key.fromMe && !item3) {
+            if (command.ownerOnly && !message.key.fromMe && !ownerOrSudoResult) {
               const content = {
                 text: "ℹ️ *Owner/sudo only!*",
                 ...channelInfo,
@@ -273,7 +273,7 @@ async function handleMessages(sock, ev) {
               };
               return sock.sendMessage(chatId, content, sendOptions);
             }
-            if (value2.groupOnly && !endsWithResult) {
+            if (command.groupOnly && !endsWithResult) {
               const content = {
                 text: "ℹ️ *Groups only!*",
                 ...channelInfo,
@@ -283,18 +283,18 @@ async function handleMessages(sock, ev) {
               };
               return sock.sendMessage(chatId, content, sendOptions);
             }
-            let flag3 = false;
-            let flag4 = false;
-            if (value2.adminOnly && endsWithResult) {
+            let isSenderAdmin = false;
+            let isBotAdmin = false;
+            if (command.adminOnly && endsWithResult) {
               const isAdminResult = await isAdmin(sock, chatId, remoteJid2);
-              flag3 = isAdminResult.isSenderAdmin;
-              flag4 = isAdminResult.isBotAdmin;
+              isSenderAdmin = isAdminResult.isSenderAdmin;
+              isBotAdmin = isAdminResult.isBotAdmin;
             }
             const pollMessage = {
               key: message.key,
               message: {
                 extendedTextMessage: {
-                  text: text3 + text2,
+                  text: usedPrefix + commandText,
                   contextInfo: message.message.stickerMessage.contextInfo || {},
                 },
               },
@@ -302,27 +302,27 @@ async function handleMessages(sock, ev) {
               pushName: message.pushName,
               broadcast: message.broadcast,
             };
-            const options = {
+            const handlerContext = {
               chatId,
               senderId: remoteJid2,
               isGroup: endsWithResult,
-              isSenderAdmin: flag3,
-              isBotAdmin: flag4,
-              senderIsOwnerOrSudo: item3,
-              isOwnerOrSudoCheck: item32,
-              isOwner: item32,
+              isSenderAdmin: isSenderAdmin,
+              isBotAdmin: isBotAdmin,
+              senderIsOwnerOrSudo: ownerOrSudoResult,
+              isOwnerOrSudoCheck: isPrivileged,
+              isOwner: isPrivileged,
               channelInfo,
-              rawText: text3 + text2,
-              userMessage: (text3 + text2).toLowerCase(),
-              messageText: text3 + text2,
+              rawText: usedPrefix + commandText,
+              userMessage: (usedPrefix + commandText).toLowerCase(),
+              messageText: usedPrefix + commandText,
               config,
             };
             try {
-              await value2.handler(sock, pollMessage, rest, options);
+              await command.handler(sock, pollMessage, rest, handlerContext);
               ignoreRejection(addCommandReaction(sock, message));
               ignoreRejection(showTypingAfterCommand(sock, chatId));
             } catch (err) {
-              printLog("error", "Sticker cmd error [" + text2 + "]: " + err.message);
+              printLog("error", "Sticker cmd error [" + commandText + "]: " + err.message);
               const content = {
                 text: "❌ " + err.message,
                 ...channelInfo,
@@ -337,19 +337,19 @@ async function handleMessages(sock, ev) {
         }
       }
     }
-    const text =
+    const rawText =
       message.message?.conversation ||
       message.message?.extendedTextMessage?.text ||
       message.message?.imageMessage?.caption ||
       message.message?.videoMessage?.caption ||
       message.message?.buttonsResponseMessage?.selectedButtonId ||
       "";
-    const trimmed = text.trim();
-    const lower = trimmed.toLowerCase();
-    const found = config.prefixes.find((item4) => lower.startsWith(item4));
-    const getCommandResult = commandHandler.getCommand(lower, config.prefixes);
-    if (/^[1-9]$/.test(lower) || lower === "surrender") {
-      ignoreRejection(handleTicTacToeMove(sock, chatId, remoteJid2, lower));
+    const trimmed = rawText.trim();
+    const lowerText = trimmed.toLowerCase();
+    const found = config.prefixes.find((prefix) => lowerText.startsWith(prefix));
+    const getCommandResult = commandHandler.getCommand(lowerText, config.prefixes);
+    if (/^[1-9]$/.test(lowerText) || lowerText === "surrender") {
+      ignoreRejection(handleTicTacToeMove(sock, chatId, remoteJid2, lowerText));
       return;
     }
     if (message.message?.buttonsResponseMessage) {
@@ -370,8 +370,8 @@ async function handleMessages(sock, ev) {
         );
         return;
       } else if (selectedButtonId === "owner") {
-        const value = require("../command/owner.js");
-        ignoreRejection(value.handler?.(sock, chatId, "", {}));
+        const ownerPlugin = require("../command/owner.js");
+        ignoreRejection(ownerPlugin.handler?.(sock, chatId, "", {}));
         return;
       } else if (selectedButtonId === "support") {
         const sendOptions = {
@@ -390,40 +390,40 @@ async function handleMessages(sock, ev) {
       }
     }
     if (!found && !getCommandResult) {
-      ignoreRejection(handleAutotypingForMessage(sock, chatId, lower));
+      ignoreRejection(handleAutotypingForMessage(sock, chatId, lowerText));
       if (endsWithResult) {
         ignoreRejection(handleTagDetection(sock, chatId, message, remoteJid2));
         ignoreRejection(handleMentionDetection(sock, chatId, message));
-        const value = await fn();
-        const value2 = await fn5(remoteJid2, sock, chatId);
-        const value22 = message.key.fromMe || value2;
-        const value222 =
-          value === "public" ||
-          (value === "groups" && endsWithResult) ||
-          (value === "inbox" && !endsWithResult) ||
-          value22;
-        if (value222) {
+        const botMode = await getBotModeCached();
+        const isOwnerOrSudo = await isOwnerCached(remoteJid2, sock, chatId);
+        const isPrivileged = message.key.fromMe || isOwnerOrSudo;
+        const isAllowed =
+          botMode === "public" ||
+          (botMode === "groups" && endsWithResult) ||
+          (botMode === "inbox" && !endsWithResult) ||
+          isPrivileged;
+        if (isAllowed) {
           const handleLocalBotMessageResult = await handleLocalBotMessage(
             sock,
             message,
             chatId,
-            lower,
+            lowerText,
             remoteJid2,
             channelInfo,
           );
           if (!handleLocalBotMessageResult) {
-            ignoreRejection(handleChatbotResponse(sock, chatId, message, lower, remoteJid2));
+            ignoreRejection(handleChatbotResponse(sock, chatId, message, lowerText, remoteJid2));
           }
         }
       }
       return;
     }
-    const [item, item2, item3] = await Promise.all([
-      fn3(remoteJid2),
-      fn5(remoteJid2, sock, chatId),
-      fn(),
+    const [bannedResult, ownerOrSudoResult, botModeResult] = await Promise.all([
+      isBannedCached(remoteJid2),
+      isOwnerCached(remoteJid2, sock, chatId),
+      getBotModeCached(),
     ]);
-    if (item && !lower.startsWith(".unban")) {
+    if (bannedResult && !lowerText.startsWith(".unban")) {
       if (Math.random() < 0.1) {
         printLog("warning", "Banned user: " + remoteJid2.split("@")[0]);
         const content = {
@@ -434,7 +434,7 @@ async function handleMessages(sock, ev) {
       }
       return;
     }
-    const item22 = message.key.fromMe || item2;
+    const isOwnerOrSudoCheck = message.key.fromMe || ownerOrSudoResult;
     ignoreRejection(
       lightweightStore.incrementMessageCount(
         chatId,
@@ -446,20 +446,20 @@ async function handleMessages(sock, ev) {
       ignoreRejection(handleAutoDownload(sock, message, chatId, trimmed, endsWithResult));
     }
     if (!message.key.fromMe && !getCommandResult) {
-      const handleAutoReply2 = await handleAutoReply(sock, chatId, message, lower);
+      const handleAutoReply2 = await handleAutoReply(sock, chatId, message, lowerText);
       if (handleAutoReply2) {
         return;
       }
     }
-    const flag2 = cacheGet("sudo:" + remoteJid2) ?? false;
-    if (!endsWithResult && !message.key.fromMe && !flag2) {
+    const isSudoUser = cacheGet("sudo:" + remoteJid2) ?? false;
+    if (!endsWithResult && !message.key.fromMe && !isSudoUser) {
       try {
-        const value = require("../command/pmblocker.js");
-        const value2 = await value?.readState?.();
-        if (value2?.enabled) {
+        const pmBlockerPlugin = require("../command/pmblocker.js");
+        const pmState = await pmBlockerPlugin?.readState?.();
+        if (pmState?.enabled) {
           printLog("warning", "PM blocked: " + remoteJid2.split("@")[0]);
           const content = {
-            text: value2.message || "Private messages are blocked.",
+            text: pmState.message || "Private messages are blocked.",
           };
           await sock.sendMessage(chatId, content);
           await new Promise((resolve) => setTimeout(resolve, 1500));
@@ -470,16 +470,16 @@ async function handleMessages(sock, ev) {
         printLog("error", "PM blocker: " + err.message);
       }
     }
-    if (endsWithResult && lower) {
+    if (endsWithResult && lowerText) {
       ignoreRejection(
         Promise.all([
-          handleBadwordDetection(sock, chatId, message, lower, remoteJid2),
-          handleLinkDetection(sock, chatId, message, lower, remoteJid2),
+          handleBadwordDetection(sock, chatId, message, lowerText, remoteJid2),
+          handleLinkDetection(sock, chatId, message, lowerText, remoteJid2),
         ]),
       );
     }
-    if (endsWithResult && !message.key.fromMe && !item2) {
-      const handleAntiSpam2 = await handleAntiSpam(sock, chatId, message, remoteJid2, item2);
+    if (endsWithResult && !message.key.fromMe && !ownerOrSudoResult) {
+      const handleAntiSpam2 = await handleAntiSpam(sock, chatId, message, remoteJid2, ownerOrSudoResult);
       if (handleAntiSpam2) {
         return;
       }
@@ -488,41 +488,41 @@ async function handleMessages(sock, ev) {
       if (endsWithResult) {
         ignoreRejection(handleTagDetection(sock, chatId, message, remoteJid2));
         ignoreRejection(handleMentionDetection(sock, chatId, message));
-        const item222 =
-          item3 === "public" ||
-          (item3 === "groups" && endsWithResult) ||
-          (item3 === "inbox" && !endsWithResult) ||
-          item22;
-        if (item222) {
+        const isAllowed =
+          botModeResult === "public" ||
+          (botModeResult === "groups" && endsWithResult) ||
+          (botModeResult === "inbox" && !endsWithResult) ||
+          isOwnerOrSudoCheck;
+        if (isAllowed) {
           const handleLocalBotMessageResult = await handleLocalBotMessage(
             sock,
             message,
             chatId,
-            lower,
+            lowerText,
             remoteJid2,
             channelInfo,
           );
           if (!handleLocalBotMessageResult) {
-            ignoreRejection(handleChatbotResponse(sock, chatId, message, lower, remoteJid2));
+            ignoreRejection(handleChatbotResponse(sock, chatId, message, lowerText, remoteJid2));
           }
         }
       }
       return;
     }
-    const flag3 =
-      item22 ||
-      item3 === "public" ||
-      (item3 !== "private" &&
-        item3 !== "self" &&
-        ((item3 === "groups" && endsWithResult) || (item3 === "inbox" && !endsWithResult)));
-    if (!flag3) {
+    const isAllowedByMode =
+      isOwnerOrSudoCheck ||
+      botModeResult === "public" ||
+      (botModeResult !== "private" &&
+        botModeResult !== "self" &&
+        ((botModeResult === "groups" && endsWithResult) || (botModeResult === "inbox" && !endsWithResult)));
+    if (!isAllowedByMode) {
       return;
     }
-    let value;
+    let args;
     if (found) {
-      value = trimmed.slice(found.length).trim().split(/\s+/).slice(1);
+      args = trimmed.slice(found.length).trim().split(/\s+/).slice(1);
     } else {
-      value = trimmed.trim().split(/\s+/).slice(1);
+      args = trimmed.trim().split(/\s+/).slice(1);
     }
     if (getCommandResult.strictOwnerOnly) {
       const { isOwnerOnly } = require("./isOwner.js");
@@ -537,7 +537,7 @@ async function handleMessages(sock, ev) {
         return sock.sendMessage(chatId, content, sendOptions);
       }
     }
-    if (getCommandResult.ownerOnly && !message.key.fromMe && !item2) {
+    if (getCommandResult.ownerOnly && !message.key.fromMe && !ownerOrSudoResult) {
       const content = {
         text: "ℹ️ *This command is only available for the owner or sudo users!*",
         ...channelInfo,
@@ -557,13 +557,13 @@ async function handleMessages(sock, ev) {
       };
       return sock.sendMessage(chatId, content, sendOptions);
     }
-    let flag4 = false;
-    let flag5 = false;
+    let isSenderAdmin = false;
+    let isBotAdmin = false;
     if (getCommandResult.adminOnly && endsWithResult) {
       const isAdminResult = await isAdmin(sock, chatId, remoteJid2);
-      flag4 = isAdminResult.isSenderAdmin;
-      flag5 = isAdminResult.isBotAdmin;
-      if (!flag5) {
+      isSenderAdmin = isAdminResult.isSenderAdmin;
+      isBotAdmin = isAdminResult.isBotAdmin;
+      if (!isBotAdmin) {
         const content = {
           text: "ℹ️ *Please make the bot an admin to use this command.*",
           ...channelInfo,
@@ -573,7 +573,7 @@ async function handleMessages(sock, ev) {
         };
         return sock.sendMessage(chatId, content, sendOptions);
       }
-      if (!flag4 && !message.key.fromMe && !item2) {
+      if (!isSenderAdmin && !message.key.fromMe && !ownerOrSudoResult) {
         const content = {
           text: "ℹ️ *Sorry, only group admins can use this command.*",
           ...channelInfo,
@@ -584,24 +584,24 @@ async function handleMessages(sock, ev) {
         return sock.sendMessage(chatId, content, sendOptions);
       }
     }
-    const options = {
+    const handlerContext = {
       chatId,
       senderId: remoteJid2,
       isGroup: endsWithResult,
-      isSenderAdmin: flag4,
-      isBotAdmin: flag5,
-      senderIsOwnerOrSudo: item2,
-      isOwnerOrSudoCheck: item22,
-      isOwner: item22,
+      isSenderAdmin: isSenderAdmin,
+      isBotAdmin: isBotAdmin,
+      senderIsOwnerOrSudo: ownerOrSudoResult,
+      isOwnerOrSudoCheck: isOwnerOrSudoCheck,
+      isOwner: isOwnerOrSudoCheck,
       channelInfo,
-      rawText: text,
-      userMessage: lower,
+      rawText: rawText,
+      userMessage: lowerText,
       messageText: trimmed,
       config,
     };
-    const options2 = options;
+    const context = handlerContext;
     try {
-      await getCommandResult.handler(sock, message, value, options2);
+      await getCommandResult.handler(sock, message, args, context);
       ignoreRejection(addCommandReaction(sock, message));
       ignoreRejection(showTypingAfterCommand(sock, chatId));
     } catch (err) {
@@ -629,7 +629,7 @@ async function handleMessages(sock, ev) {
   } catch (err) {
     printLog("error", "Message handler error: " + err.message);
     console.error(err.stack);
-    const remoteJid = ev.messages?.[0]?.key?.remoteJid;
+    const remoteJid = event.messages?.[0]?.key?.remoteJid;
     if (remoteJid) {
       try {
         const content = {
@@ -641,7 +641,7 @@ async function handleMessages(sock, ev) {
     }
   }
 }
-async function handleGroupParticipantUpdate(arg, update) {
+async function handleGroupParticipantUpdate(sock, update) {
   try {
     const { id, participants, action, author } = update;
     invalidateGroupCache(id);
@@ -649,26 +649,26 @@ async function handleGroupParticipantUpdate(arg, update) {
       return;
     }
     printLog("info", "Group update: " + action + " in " + id.split("@")[0]);
-    const value = await fn();
-    const value2 = value === "public" || value === "groups";
+    const botMode = await getBotModeCached();
+    const isEnabled = botMode === "public" || botMode === "groups";
     switch (action) {
       case "promote":
-        if (!value2) {
+        if (!isEnabled) {
           return;
         }
         require("../command/promote.js")?.handlePromotionEvent?.(
-          arg,
+          sock,
           id,
           participants,
           author,
         );
         break;
       case "demote":
-        if (!value2) {
+        if (!isEnabled) {
           return;
         }
         require("../command/demote.js")?.handleDemotionEvent?.(
-          arg,
+          sock,
           id,
           participants,
           author,
@@ -676,12 +676,12 @@ async function handleGroupParticipantUpdate(arg, update) {
         break;
       case "add": {
         const { handleJoinEvent } = require("../command/welcome.js");
-        ignoreRejection(handleJoinEvent(arg, id, participants));
+        ignoreRejection(handleJoinEvent(sock, id, participants));
         break;
       }
       case "remove": {
         const handleLeaveEvent = require("../command/goodbye.js")?.handleLeaveEvent;
-        ignoreRejection(handleLeaveEvent(arg, id, participants));
+        ignoreRejection(handleLeaveEvent(sock, id, participants));
         break;
       }
       default:
@@ -692,44 +692,44 @@ async function handleGroupParticipantUpdate(arg, update) {
     console.error(err.stack);
   }
 }
-async function handleStatus(arg, arg2) {
+async function handleStatus(sock, event) {
   try {
-    const value = require("../command/autostatus.js");
-    ignoreRejection(value.handleStatusUpdate?.(arg, arg2));
+    const autostatusModule = require("../command/autostatus.js");
+    ignoreRejection(autostatusModule.handleStatusUpdate?.(sock, event));
   } catch (err) {
     printLog("error", "Status handler error: " + err.message);
   }
 }
-async function handleCall(sock, arg) {
+async function handleCall(sock, calls) {
   try {
-    const value = require("../command/anticall.js");
-    const value2 = value.readState
-      ? await value.readState()
+    const anticallPlugin = require("../command/anticall.js");
+    const state = anticallPlugin.readState
+      ? await anticallPlugin.readState()
       : {
           enabled: false,
         };
-    if (!value2.enabled) {
+    if (!state.enabled) {
       return;
     }
-    const set = new Set();
-    for (const value3 of arg) {
-      const chatId = value3.from || value3.peerJid || value3.chatId;
+    const seen = new Set();
+    for (const call of calls) {
+      const chatId = call.from || call.peerJid || call.chatId;
       if (!chatId) {
         continue;
       }
       try {
         try {
-          if (typeof sock.rejectCall === "function" && value3.id) {
-            await sock.rejectCall(value3.id, chatId);
-          } else if (typeof sock.sendCallOfferAck === "function" && value3.id) {
-            await sock.sendCallOfferAck(value3.id, chatId, "reject");
+          if (typeof sock.rejectCall === "function" && call.id) {
+            await sock.rejectCall(call.id, chatId);
+          } else if (typeof sock.sendCallOfferAck === "function" && call.id) {
+            await sock.sendCallOfferAck(call.id, chatId, "reject");
           }
         } catch (err) {
           printLog("error", "Reject call: " + err.message);
         }
-        if (!set.has(chatId)) {
-          set.add(chatId);
-          setTimeout(() => set.delete(chatId), 60000);
+        if (!seen.has(chatId)) {
+          seen.add(chatId);
+          setTimeout(() => seen.delete(chatId), 60000);
           ignoreRejection(
             sock.sendMessage(chatId, {
               text: "📵 Anticall is enabled. Your call was rejected and you will be blocked.",

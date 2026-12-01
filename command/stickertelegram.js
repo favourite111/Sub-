@@ -11,10 +11,10 @@ module.exports = {
   category: "stickers",
   description: "Download stickers from Telegram",
   usage: ".tgstk <telegram sticker URL>",
-  async handler(sock, quoted, arg, arg2) {
-    const { chatId, config, channelInfo } = arg2;
+  async handler(sock, quoted, args, extra) {
+    const { chatId, config, channelInfo } = extra;
     try {
-      if (!arg[0]) {
+      if (!args[0]) {
         const content = {
           text: "⚠️ Please enter the Telegram sticker URL!\n\nExample: .tgstk https://t.me/addstickers/Porcientoreal",
           ...channelInfo,
@@ -25,7 +25,7 @@ module.exports = {
         await sock.sendMessage(chatId, content, sendOptions);
         return;
       }
-      if (!arg[0].match(/(https:\/\/t.me\/addstickers\/)/gi)) {
+      if (!args[0].match(/(https:\/\/t.me\/addstickers\/)/gi)) {
         const content = {
           text: "❌ Invalid URL! Make sure it's a Telegram sticker URL.",
           ...channelInfo,
@@ -36,7 +36,7 @@ module.exports = {
         await sock.sendMessage(chatId, content, sendOptions);
         return;
       }
-      const replaced = arg[0].replace("https://t.me/addstickers/", "");
+      const replaced = args[0].replace("https://t.me/addstickers/", "");
       const text = "7801479976:AAGuPL0a7kXXBYz6XUSR_ll2SR5V_W6oHl4";
       try {
         const response = await fetch(
@@ -68,9 +68,9 @@ module.exports = {
           quoted,
         };
         await sock.sendMessage(chatId, content, sendOptions);
-        const joinedPath = path.join(process.cwd(), "temp");
-        if (!fs.existsSync(joinedPath)) {
-          fs.mkdirSync(joinedPath, {
+        const dirPath = path.join(process.cwd(), "temp");
+        if (!fs.existsSync(dirPath)) {
+          fs.mkdirSync(dirPath, {
             recursive: true,
           });
         }
@@ -93,9 +93,9 @@ module.exports = {
               "https://api.telegram.org/file/bot" + text + "/" + jsonResult2.result.file_path;
             const response3 = await fetch(value2);
             const fromResult = Buffer.from(await response3.arrayBuffer());
-            const joinedPath2 = path.join(joinedPath, "temp_" + Date.now() + "_" + count2);
+            const joinedPath2 = path.join(dirPath, "temp_" + Date.now() + "_" + count2);
             const joinedPath3 = path.join(
-              joinedPath,
+              dirPath,
               "sticker_" + Date.now() + "_" + count2 + ".webp",
             );
             fs.writeFileSync(joinedPath2, fromResult);

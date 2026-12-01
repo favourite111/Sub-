@@ -39,11 +39,11 @@ module.exports = {
       for await (const value of stream) {
         fromResult = Buffer.concat([fromResult, value]);
       }
-      const joinedPath = path.join(process.cwd(), "invert_" + Date.now() + ".jpg");
-      fs.writeFileSync(joinedPath, fromResult);
+      const dirPath = path.join(process.cwd(), "invert_" + Date.now() + ".jpg");
+      fs.writeFileSync(dirPath, fromResult);
       const form_data2 = new form_data();
       form_data2.append("apikey", "guru");
-      form_data2.append("file", fs.createReadStream(joinedPath));
+      form_data2.append("file", fs.createReadStream(dirPath));
       const response = await axios.post(
         "https://discardapi.dpdns.org/api/image/invert",
         form_data2,
@@ -53,7 +53,7 @@ module.exports = {
           timeout: 60000,
         },
       );
-      fs.unlinkSync(joinedPath);
+      fs.unlinkSync(dirPath);
       if (!response?.data) {
         throw new Error("Negative conversion failed");
       }

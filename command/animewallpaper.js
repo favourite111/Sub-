@@ -137,7 +137,7 @@ function sendHelper(extension) {
     },
   };
 }
-const options = {
+const sentMessage = {
   command: "animewallpaper",
   aliases: ["animewalls", "animepics"],
   category: "animewallpaper",
@@ -173,4 +173,4 @@ const options = {
     await sock.sendMessage(chatId, content, sendOptions);
   },
 };
-module.exports = [...items.map(sendHelper), options];
+module.exports = [...items.map(sendHelper), sentMessage];

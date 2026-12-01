@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-const options = {
+const newsletterInfo = {
   newsletterJid: "120363404082008434@newsletter",
   newsletterName: "𝐒𝐔𝐁𝐙𝐄𝐑𝐎 𝐌𝐃 𝐕7",
   serverMessageId: -1,
@@ -7,7 +7,7 @@ const options = {
 const options2 = {
   forwardingScore: 1,
   isForwarded: true,
-  forwardedNewsletterMessageInfo: options,
+  forwardedNewsletterMessageInfo: newsletterInfo,
 };
 const options3 = {
   contextInfo: options2,

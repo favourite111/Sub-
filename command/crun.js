@@ -12,8 +12,8 @@ module.exports = {
   description: "Compile and run C++ code",
   usage: ".crun <c++ code>",
   ownerOnly: true,
-  async handler(sock, message, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, message, args, extra) {
+    const { chatId, channelInfo } = extra;
     const quotedMessage = message?.message?.extendedTextMessage?.contextInfo?.quotedMessage;
     const text = quotedMessage?.conversation || quotedMessage?.extendedTextMessage?.text || "";
     const flag = !!quotedMessage?.documentMessage;
@@ -27,8 +27,8 @@ module.exports = {
         message: options,
       };
       const options22 = options2;
-      const downloadMediaMessageResult = await downloadMediaMessage(options22, "buffer", {});
-      text2 = downloadMediaMessageResult.toString("utf8");
+      const mediaBuffer = await downloadMediaMessage(options22, "buffer", {});
+      text2 = mediaBuffer.toString("utf8");
     } else {
       const text3 =
         message?.message?.conversation || message?.message?.extendedTextMessage?.text || "";
@@ -59,13 +59,13 @@ module.exports = {
         "\nreturn 0;\n}";
     }
     const now = Date.now();
-    const joinedPath = path.join(TEMP_DIR, "crun_" + now + ".cpp");
+    const dirPath = path.join(TEMP_DIR, "crun_" + now + ".cpp");
     const joinedPath2 = path.join(TEMP_DIR, "crun_" + now);
     try {
       fs.mkdirSync(TEMP_DIR, {
         recursive: true,
       });
-      fs.writeFileSync(joinedPath, text2);
+      fs.writeFileSync(dirPath, text2);
       const content = {
         text: "⚙️ *Compiling...*",
         ...channelInfo,
@@ -75,7 +75,7 @@ module.exports = {
       };
       await sock.sendMessage(chatId, content, sendOptions);
       try {
-        await promisifyResult("g++ -o " + joinedPath2 + " " + joinedPath + " -std=c++17 -O2", {
+        await promisifyResult("g++ -o " + joinedPath2 + " " + dirPath + " -std=c++17 -O2", {
           timeout: 15000,
         });
       } catch (err) {
@@ -113,7 +113,7 @@ module.exports = {
       await sock.sendMessage(chatId, content2, sendOptions2);
     } finally {
       try {
-        fs.unlinkSync(joinedPath);
+        fs.unlinkSync(dirPath);
       } catch {}
       try {
         fs.unlinkSync(joinedPath2);

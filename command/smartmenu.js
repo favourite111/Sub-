@@ -57,8 +57,8 @@ module.exports = {
   async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
     try {
-      const joinedPath = path.join(process.cwd(), "assets/thumb.png");
-      const value = fs.existsSync(joinedPath) ? fs.readFileSync(joinedPath) : null;
+      const filePath = path.join(process.cwd(), "assets/thumb.png");
+      const value = fs.existsSync(filePath) ? fs.readFileSync(filePath) : null;
       const fromResult = Array.from(commandHandler.categories.keys());
       const getDiagnosticsResult = commandHandler.getDiagnostics();
       const value2 = mathHelper(items);
@@ -115,7 +115,7 @@ module.exports = {
       text += "├─ " + value5 + " Fast Response\n";
       text += "├─ " + value6 + " Slow Response\n";
       text += "⁠└────────────────";
-      const options2 = {
+      const newsletterInfo = {
         newsletterJid: "120363319098372999@newsletter",
         newsletterName: "𝐒𝐔𝐁𝐙𝐄𝐑𝐎 𝐌𝐃 𝐕7",
         serverMessageId: -1,
@@ -123,7 +123,7 @@ module.exports = {
       const options3 = {
         forwardingScore: 1,
         isForwarded: true,
-        forwardedNewsletterMessageInfo: options2,
+        forwardedNewsletterMessageInfo: newsletterInfo,
       };
       const options32 = options3;
       const value7 = value

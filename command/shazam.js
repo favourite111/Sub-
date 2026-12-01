@@ -75,13 +75,13 @@ module.exports = {
         );
       }
       const buffer = await fn2(value3.msg, value3.type);
-      const joinedPath = path.join(process.cwd(), "tmp");
-      if (!fs.existsSync(joinedPath)) {
-        fs.mkdirSync(joinedPath, {
+      const dirPath = path.join(process.cwd(), "tmp");
+      if (!fs.existsSync(dirPath)) {
+        fs.mkdirSync(dirPath, {
           recursive: true,
         });
       }
-      const joinedPath2 = path.join(joinedPath, "" + Date.now() + value3.ext);
+      const joinedPath2 = path.join(dirPath, "" + Date.now() + value3.ext);
       fs.writeFileSync(joinedPath2, buffer);
       const identifyResult = await value2.identify(fs.readFileSync(joinedPath2));
       fs.unlinkSync(joinedPath2);

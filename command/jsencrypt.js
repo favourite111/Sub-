@@ -2,14 +2,14 @@
 const axios = require("axios");
 const config = require("../config.js");
 const text = "https://api.princetechn.com/api/tools/encryptv3";
-const text2 = "prince";
+const apiKey = "prince";
 const footer = config.footer;
 const callback = (delay) => new Promise((resolve) => setTimeout(resolve, delay));
 const callback2 = async (arg, arg2 = 3) => {
   for (let count = 0; count < arg2; count++) {
     try {
       const options = {
-        apikey: text2,
+        apikey: apiKey,
         code: arg,
       };
       const options2 = {

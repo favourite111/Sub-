@@ -6,37 +6,37 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
 const dataFileResult = dataFile("antiedit.json");
-const map = new Map();
-function storeMessage(arg, arg2, arg3) {
+const cache = new Map();
+function storeMessage(arg, arg2, data) {
   if (!arg || !arg2) {
     return;
   }
-  if (!map.has(arg)) {
-    map.set(arg, new Map());
+  if (!cache.has(arg)) {
+    cache.set(arg, new Map());
   }
-  const parsed = JSON.parse(JSON.stringify(arg3));
-  map.get(arg).set(arg2, parsed);
+  const parsed = JSON.parse(JSON.stringify(data));
+  cache.get(arg).set(arg2, parsed);
   setTimeout(() => {
-    const cached = map.get(arg);
+    const cached = cache.get(arg);
     if (cached) {
       cached.delete(arg2);
       if (cached.size === 0) {
-        map.delete(arg);
+        cache.delete(arg);
       }
     }
   }, 86400000);
 }
 function fn(arg, arg2) {
-  return map.get(arg)?.get(arg2) ?? null;
+  return cache.get(arg)?.get(arg2) ?? null;
 }
-async function fileHelper() {
+async function loadData() {
   try {
-    if (flag) {
-      const getSetting = await lightweightStore.getSetting("global", "antiedit");
+    if (useDatabase) {
+      const setting = await lightweightStore.getSetting("global", "antiedit");
       return (
-        getSetting || {
+        setting || {
           mode: "false",
         }
       );
@@ -54,12 +54,12 @@ async function fileHelper() {
     };
   }
 }
-async function fileHelper2(arg) {
+async function saveData(data) {
   try {
-    if (flag) {
-      await lightweightStore.saveSetting("global", "antiedit", arg);
+    if (useDatabase) {
+      await lightweightStore.saveSetting("global", "antiedit", data);
     } else {
-      fs.writeFileSync(dataFileResult, JSON.stringify(arg, null, 2));
+      fs.writeFileSync(dataFileResult, JSON.stringify(data, null, 2));
     }
   } catch (err) {
     console.error("Antiedit config save error:", err);
@@ -67,7 +67,7 @@ async function fileHelper2(arg) {
 }
 async function handleEditedMessage(sock, msg) {
   try {
-    const mode = await fileHelper();
+    const mode = await loadData();
     const text = mode.mode || "false";
     if (text === "false") {
       return;
@@ -103,10 +103,10 @@ async function handleEditedMessage(sock, msg) {
         ""
       : "";
     const text22 = value?.key?.participant || value?.key?.remoteJid || text2;
-    const value3 = text22.split("@")[0];
+    const number = text22.split("@")[0];
     const value4 = text2.split("@")[0];
     const endsWith = remoteJid.endsWith("@g.us");
-    const value5 = new Date().toLocaleString("en-US", {
+    const date = new Date().toLocaleString("en-US", {
       timeZone: process.env.TIMEZONE || "Africa/Harare",
       hour12: true,
       hour: "2-digit",
@@ -117,15 +117,15 @@ async function handleEditedMessage(sock, msg) {
     });
     const value6 =
       "*✏️ ANTI-EDIT ALERT ✏️*\n\n" +
-      ("*👤 Sent By:* @" + value3 + "\n") +
-      (endsWith && value4 !== value3 ? "*✏️ Edited By:* @" + value4 + "\n" : "") +
-      ("*🕒 Time:* " + value5 + "\n") +
+      ("*👤 Sent By:* @" + number + "\n") +
+      (endsWith && value4 !== number ? "*✏️ Edited By:* @" + value4 + "\n" : "") +
+      ("*🕒 Time:* " + date + "\n") +
       (endsWith ? "*👥 Chat:* Group\n" : "*💬 Chat:* Private\n") +
       ("\n*📄 Old Message:*\n" +
         (value2 || "_Not available (bot was offline when message was sent)_") +
         "\n") +
       ("\n*📝 New Message:*\n" + text3);
-    const value7 = sock.user.id.includes("@")
+    const botJid = sock.user.id.includes("@")
       ? sock.user.id
       : sock.user.id.split(":")[0] + "@s.whatsapp.net";
     const items = [...new Set([text22, text2].filter(Boolean))];
@@ -134,7 +134,7 @@ async function handleEditedMessage(sock, msg) {
         text: value6,
         mentions: items,
       };
-      await sock.sendMessage(value7, content);
+      await sock.sendMessage(botJid, content);
     } else if (text === "chat" || text === "true") {
       const content = {
         text: value6,
@@ -158,12 +158,12 @@ module.exports = {
   ownerOnly: true,
   async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
-    const mode = await fileHelper();
+    const mode = await loadData();
     const text = mode.mode || "false";
-    const value = args[0]?.toLowerCase();
+    const option = args[0]?.toLowerCase();
     const value2 =
       text === "private" ? "🔒 PRIVATE" : text === "chat" || text === "true" ? "💬 CHAT" : "❌ OFF";
-    if (!value) {
+    if (!option) {
       const sendOptions = {
         quoted: msg,
       };
@@ -178,8 +178,8 @@ module.exports = {
         sendOptions,
       );
     }
-    if (value === "on" || value === "chat" || value === "true") {
-      await fileHelper2({
+    if (option === "on" || option === "chat" || option === "true") {
+      await saveData({
         mode: "chat",
       });
       const sendOptions = {
@@ -193,8 +193,8 @@ module.exports = {
         sendOptions,
       );
     }
-    if (value === "private") {
-      await fileHelper2({
+    if (option === "private") {
+      await saveData({
         mode: "private",
       });
       const sendOptions = {
@@ -208,8 +208,8 @@ module.exports = {
         sendOptions,
       );
     }
-    if (value === "off" || value === "false") {
-      await fileHelper2({
+    if (option === "off" || option === "false") {
+      await saveData({
         mode: "false",
       });
       const sendOptions = {
@@ -234,8 +234,8 @@ module.exports = {
       sendOptions,
     );
   },
-  loadAntieditConfig: fileHelper,
-  saveAntieditConfig: fileHelper2,
+  loadAntieditConfig: loadData,
+  saveAntieditConfig: saveData,
 };
 module.exports.storeMessage = storeMessage;
 module.exports.handleEditedMessage = handleEditedMessage;

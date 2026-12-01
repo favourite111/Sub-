@@ -5,14 +5,14 @@ const config = require("../config.js");
 const { isButtonMode } = require("../utils/buttons.js");
 const createRequireResult = require;
 const text = "https://api.princetechn.com/api/download/ytmp3";
-const text2 = "prince";
+const apiKey = "prince";
 const footer = config.footer;
 const callback = (delay) => new Promise((resolve) => setTimeout(resolve, delay));
 const callback2 = async (arg, arg2 = 3) => {
   for (let count = 0; count < arg2; count++) {
     try {
       const options = {
-        apikey: text2,
+        apikey: apiKey,
         url: arg,
       };
       const options2 = {
@@ -210,7 +210,7 @@ module.exports = {
         };
         key = await sock.sendMessage(chatId, options3, sendOptions);
       }
-      const callback3 = async (messages) => {
+      const sentMessage = async (messages) => {
         try {
           const quoted = messages?.messages[0];
           if (!quoted?.message) {
@@ -237,7 +237,7 @@ module.exports = {
           if (!includes && !includesResult) {
             return;
           }
-          sock.ev.off("messages.upsert", callback3);
+          sock.ev.off("messages.upsert", sentMessage);
           const content2 = {
             text: "⏳",
             key: quoted.key,
@@ -297,8 +297,8 @@ module.exports = {
           await sock.sendMessage(chatId, options2);
         }
       };
-      sock.ev.on("messages.upsert", callback3);
-      setTimeout(() => sock.ev.off("messages.upsert", callback3), 120000);
+      sock.ev.on("messages.upsert", sentMessage);
+      setTimeout(() => sock.ev.off("messages.upsert", sentMessage), 120000);
     } catch (err) {
       console.error("Song plugin error:", err.message);
       const content = {

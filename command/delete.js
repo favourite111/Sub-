@@ -72,18 +72,18 @@ module.exports = {
       ? lightweightStore.messages[chatId]
       : [];
     const items = [];
-    const set = new Set();
+    const seen = new Set();
     if (flag) {
       for (let value5 = value4.length - 1; value5 >= 0 && items.length < Number(number); value5--) {
         const value6 = value4[value5];
-        if (!set.has(value6.key.id)) {
+        if (!seen.has(value6.key.id)) {
           if (
             !value6.message?.protocolMessage &&
             !value6.key.fromMe &&
             value6.key.id !== msg.key.id
           ) {
             items.push(value6);
-            set.add(value6.key.id);
+            seen.add(value6.key.id);
           }
         }
       }
@@ -95,7 +95,7 @@ module.exports = {
         );
         if (found) {
           items.push(found);
-          set.add(found.key.id);
+          seen.add(found.key.id);
         } else {
           try {
             await sock.sendMessage(chatId, {
@@ -113,10 +113,10 @@ module.exports = {
       for (let value5 = value4.length - 1; value5 >= 0 && items.length < Number(number); value5--) {
         const value6 = value4[value5];
         const remoteJid2 = value6.key.participant || value6.key.remoteJid;
-        if (remoteJid2 === value2 && !set.has(value6.key.id)) {
+        if (remoteJid2 === value2 && !seen.has(value6.key.id)) {
           if (!value6.message?.protocolMessage) {
             items.push(value6);
-            set.add(value6.key.id);
+            seen.add(value6.key.id);
           }
         }
       }

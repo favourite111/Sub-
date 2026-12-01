@@ -6,11 +6,11 @@ module.exports = {
   description: "Repeats your message a specified number of times.",
   usage: ".echo <text> <count>",
   isPrefixless: true,
-  async handler(sock, key, args) {
-    const remoteJid = key.key.remoteJid;
+  async handler(sock, msg, args) {
+    const remoteJid = msg.key.remoteJid;
     if (args.length < 2) {
       const sendOptions = {
-        quoted: key,
+        quoted: msg,
       };
       return await sock.sendMessage(
         remoteJid,
@@ -23,7 +23,7 @@ module.exports = {
     const number = parseInt(args[args.length - 1], 10);
     if (isNaN(number) || number <= 0) {
       const sendOptions = {
-        quoted: key,
+        quoted: msg,
       };
       return await sock.sendMessage(
         remoteJid,
@@ -40,7 +40,7 @@ module.exports = {
       text: joined,
     };
     const sendOptions = {
-      quoted: key,
+      quoted: msg,
     };
     await sock.sendMessage(remoteJid, content, sendOptions);
   },

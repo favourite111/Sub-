@@ -106,14 +106,14 @@ module.exports = items.map(({ command, aliases, emoji, label }) => ({
     const chatId = extra.chatId || msg.key.remoteJid;
     const remoteJid = extra.senderId || msg.key.participant || msg.key.remoteJid;
     const pushName = msg.pushName || remoteJid.split("@")[0];
-    const number = Math.floor(Math.random() * 101);
-    const value = mathHelper(number);
+    const picked = Math.floor(Math.random() * 101);
+    const value = mathHelper(picked);
     const value2 =
-      number >= 80
+      picked >= 80
         ? "🔥 Extreme"
-        : number >= 60
+        : picked >= 60
           ? "⚡ High"
-          : number >= 40
+          : picked >= 40
             ? "✅ Average"
             : "💤 Low";
     const value3 =
@@ -122,7 +122,7 @@ module.exports = items.map(({ command, aliases, emoji, label }) => ({
       label +
       " Check*\n\n" +
       ("👤 *User:* " + pushName + "\n") +
-      ("📊 *" + label + ":* " + number + "%\n") +
+      ("📊 *" + label + ":* " + picked + "%\n") +
       ("[" + value + "]\n") +
       ("🏷️ *Rating:* " + value2 + "\n\n") +
       ("> " + config.footer);

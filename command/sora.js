@@ -6,8 +6,8 @@ module.exports = {
   category: "ai",
   description: "Generate AI video from text prompt",
   usage: ".sora <prompt>",
-  async handler(sock, message, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, message, args, extra) {
+    const { chatId, channelInfo } = extra;
     try {
       const quotedMessage = message.message?.extendedTextMessage?.contextInfo?.quotedMessage;
       const text = quotedMessage?.conversation || quotedMessage?.extendedTextMessage?.text || "";

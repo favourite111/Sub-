@@ -92,7 +92,7 @@ module.exports = {
             );
           }
           const joined = args.join(" ");
-          const mapped = joined.split(",").map((item) => item.trim());
+          const mapped = joined.split(",").map((text) => text.trim());
           if (mapped.length < 2) {
             const content2 = {
               text: "❌",

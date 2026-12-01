@@ -53,10 +53,10 @@ module.exports = {
           sendOptions,
         );
       }
-      const joinedPath = path.join(process.cwd(), "command");
+      const dirPath = path.join(process.cwd(), "command");
       for (const value2 of Object.values(data.files)) {
         const filename = value2.filename;
-        const joinedPath2 = path.join(joinedPath, filename);
+        const joinedPath2 = path.join(dirPath, filename);
         await fs.promises.writeFile(joinedPath2, value2.content);
       }
       const sendOptions = {

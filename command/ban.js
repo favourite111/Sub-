@@ -5,12 +5,12 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL || !!process.env.DATABASE_URL;
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL || !!process.env.DATABASE_URL;
 const text = "./data/banned.json";
 async function getBannedUsers() {
-  if (flag) {
-    const getSetting = await lightweightStore.getSetting("global", "banned");
-    return getSetting || [];
+  if (useDatabase) {
+    const setting = await lightweightStore.getSetting("global", "banned");
+    return setting || [];
   } else {
     if (fs.existsSync(text)) {
       return JSON.parse(fs.readFileSync(text, "utf-8"));
@@ -18,16 +18,16 @@ async function getBannedUsers() {
     return [];
   }
 }
-async function saveBannedUsers(arg) {
-  if (flag) {
-    await lightweightStore.saveSetting("global", "banned", arg);
+async function saveBannedUsers(data) {
+  if (useDatabase) {
+    await lightweightStore.saveSetting("global", "banned", data);
   } else {
     if (!fs.existsSync("./data")) {
       fs.mkdirSync("./data", {
         recursive: true,
       });
     }
-    fs.writeFileSync(text, JSON.stringify(arg, null, 2));
+    fs.writeFileSync(text, JSON.stringify(data, null, 2));
   }
 }
 async function isUserBanned(search) {
@@ -44,13 +44,13 @@ module.exports = {
     const chatId = extra.chatId || msg.key.remoteJid;
     const options = extra.channelInfo || {};
     const isGroup = extra.isGroup;
-    let split;
+    let targetJid;
     if (msg.message?.extendedTextMessage?.contextInfo?.mentionedJid?.length > 0) {
-      split = msg.message.extendedTextMessage.contextInfo.mentionedJid[0];
+      targetJid = msg.message.extendedTextMessage.contextInfo.mentionedJid[0];
     } else if (msg.message?.extendedTextMessage?.contextInfo?.participant) {
-      split = msg.message.extendedTextMessage.contextInfo.participant;
+      targetJid = msg.message.extendedTextMessage.contextInfo.participant;
     }
-    if (!split) {
+    if (!targetJid) {
       const content = {
         text: "❌ *Please mention a user or reply to their message*\n\nUsage: `.ban @user` or reply with `.ban`",
         ...options,
@@ -62,8 +62,8 @@ module.exports = {
       return;
     }
     try {
-      const text2 = sock.user.id.split(":")[0] + "@s.whatsapp.net";
-      if (split === text2 || split === text2.replace("@s.whatsapp.net", "@lid")) {
+      const botJid = sock.user.id.split(":")[0] + "@s.whatsapp.net";
+      if (targetJid === botJid || targetJid === botJid.replace("@s.whatsapp.net", "@lid")) {
         const content = {
           text: "❌ *Cannot ban the bot account*",
           ...options,
@@ -77,8 +77,8 @@ module.exports = {
     } catch (err) {}
     try {
       const getBannedUsersResult = await getBannedUsers();
-      if (!getBannedUsersResult.includes(split)) {
-        getBannedUsersResult.push(split);
+      if (!getBannedUsersResult.includes(targetJid)) {
+        getBannedUsersResult.push(targetJid);
         await saveBannedUsers(getBannedUsersResult);
         const sendOptions = {
           quoted: msg,
@@ -88,10 +88,10 @@ module.exports = {
           {
             text:
               "🚫 *User Banned Successfully!*\n\n@" +
-              split.split("@")[0] +
+              targetJid.split("@")[0] +
               " has been banned from using the bot.\n\n" +
-              ("*Storage:* " + (flag ? "Database" : "File System")),
-            mentions: [split],
+              ("*Storage:* " + (useDatabase ? "Database" : "File System")),
+            mentions: [targetJid],
             ...options,
           },
           sendOptions,
@@ -103,8 +103,8 @@ module.exports = {
         await sock.sendMessage(
           chatId,
           {
-            text: "⚠️ *Already Banned*\n\n@" + split.split("@")[0] + " is already banned!",
-            mentions: [split],
+            text: "⚠️ *Already Banned*\n\n@" + targetJid.split("@")[0] + " is already banned!",
+            mentions: [targetJid],
             ...options,
           },
           sendOptions,

@@ -1,6 +1,6 @@
 // Powered by Mr Frank
 const { setAntitag, getAntitag, removeAntitag } = require("../utils/index.js");
-async function handleTagDetection(sock, chatId, msg, split) {
+async function handleTagDetection(sock, chatId, msg, senderId) {
   try {
     const getAntitagResult = await getAntitag(chatId, "on");
     if (!getAntitagResult || !getAntitagResult.enabled) {
@@ -16,15 +16,15 @@ async function handleTagDetection(sock, chatId, msg, split) {
     const items2 = text.match(/@[\d+\s\-()~.]+/g) || [];
     const items3 = text.match(/@\d{10,}/g) || [];
     const items4 = [...new Set([...items, ...items2, ...items3])];
-    const set = new Set();
+    const seen = new Set();
     items3.forEach((entry) => {
       const matchResult = entry.match(/@(\d+)/);
       if (matchResult) {
-        set.add(matchResult[1]);
+        seen.add(matchResult[1]);
       }
     });
     const length = items.length;
-    const size = set.size;
+    const size = seen.size;
     const maxResult = Math.max(length, size);
     if (maxResult >= 3) {
       const groupMetadataResult = await sock.groupMetadata(chatId);
@@ -39,15 +39,15 @@ async function handleTagDetection(sock, chatId, msg, split) {
               remoteJid: chatId,
               fromMe: false,
               id: msg.key.id,
-              participant: split,
+              participant: senderId,
             },
           });
           await sock.sendMessage(chatId, {
             text:
               "⚠️ *Tagall Detected!*\n\n@" +
-              split.split("@")[0] +
+              senderId.split("@")[0] +
               ", tagging all members is not allowed.",
-            mentions: [split],
+            mentions: [senderId],
           });
         } else if (text2 === "kick") {
           await sock.sendMessage(chatId, {
@@ -55,17 +55,17 @@ async function handleTagDetection(sock, chatId, msg, split) {
               remoteJid: chatId,
               fromMe: false,
               id: msg.key.id,
-              participant: split,
+              participant: senderId,
             },
           });
           try {
-            await sock.groupParticipantsUpdate(chatId, [split], "remove");
+            await sock.groupParticipantsUpdate(chatId, [senderId], "remove");
             await sock.sendMessage(chatId, {
               text:
                 "🚫 *Antitag Action!*\n\n@" +
-                split.split("@")[0] +
+                senderId.split("@")[0] +
                 " has been removed for tagging all members.",
-              mentions: [split],
+              mentions: [senderId],
             });
           } catch (err) {
             await sock.sendMessage(chatId, {
@@ -87,10 +87,10 @@ module.exports = {
   usage: ".antitag <on|off|set>",
   groupOnly: true,
   adminOnly: true,
-  async handler(sock, msg, length, extra) {
+  async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
-    const value = length[0]?.toLowerCase();
-    if (!value) {
+    const option = args[0]?.toLowerCase();
+    if (!option) {
       const getAntitagResult = await getAntitag(chatId, "on");
       const sendOptions = {
         quoted: msg,
@@ -110,7 +110,7 @@ module.exports = {
       );
       return;
     }
-    switch (value) {
+    switch (option) {
       case "on":
         const getAntitagResult = await getAntitag(chatId, "on");
         if (getAntitagResult?.enabled) {
@@ -151,7 +151,7 @@ module.exports = {
         );
         break;
       case "set":
-        if (length.length < 2) {
+        if (args.length < 2) {
           const sendOptions3 = {
             quoted: msg,
           };
@@ -164,7 +164,7 @@ module.exports = {
           );
           return;
         }
-        const lower = length[1].toLowerCase();
+        const lower = args[1].toLowerCase();
         if (!["delete", "kick"].includes(lower)) {
           const sendOptions3 = {
             quoted: msg,

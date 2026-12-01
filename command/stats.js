@@ -31,7 +31,7 @@ module.exports = {
         text += "   ↳ Latency: " + entry.average_speed + "\n";
         text += "   ↳ Status: " + value + "\n\n";
       });
-      const options = {
+      const newsletterInfo = {
         newsletterJid: "120363319098372999@newsletter",
         newsletterName: "MEGA MD PERFORMANCE",
         serverMessageId: -1,
@@ -39,7 +39,7 @@ module.exports = {
       const options2 = {
         forwardingScore: 999,
         isForwarded: true,
-        forwardedNewsletterMessageInfo: options,
+        forwardedNewsletterMessageInfo: newsletterInfo,
       };
       const sendOptions = {
         quoted: msg,

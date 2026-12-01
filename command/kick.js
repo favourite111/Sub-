@@ -45,12 +45,12 @@ module.exports = {
     }
     const text = sock.user?.id || "";
     const text2 = sock.user?.lid || "";
-    const value = text.includes(":")
+    const number = text.includes(":")
       ? text.split(":")[0]
       : text.includes("@")
         ? text.split("@")[0]
         : text;
-    const text3 = value + "@s.whatsapp.net";
+    const text3 = number + "@s.whatsapp.net";
     const value2 = text2.includes(":")
       ? text2.split(":")[0]
       : text2.includes("@")
@@ -59,18 +59,18 @@ module.exports = {
     const value3 = text2.includes("@") ? text2.split("@")[0] : text2;
     const groupMetadataResult = await sock.groupMetadata(chatId);
     const items2 = groupMetadataResult.participants || [];
-    const some = items.some((item) => {
-      const value4 = item.includes(":")
-        ? item.split(":")[0]
-        : item.includes("@")
-          ? item.split("@")[0]
-          : item;
-      const value5 = item.includes("@lid") ? item.split("@")[0].split(":")[0] : "";
+    const some = items.some((senderId) => {
+      const value4 = senderId.includes(":")
+        ? senderId.split(":")[0]
+        : senderId.includes("@")
+          ? senderId.split("@")[0]
+          : senderId;
+      const value5 = senderId.includes("@lid") ? senderId.split("@")[0].split(":")[0] : "";
       const value22 =
-        item === text ||
-        item === text2 ||
-        item === text3 ||
-        value4 === value ||
+        senderId === text ||
+        senderId === text2 ||
+        senderId === text3 ||
+        value4 === number ||
         (value5 && value2 && value5 === value2);
       if (value22) {
         return true;
@@ -86,17 +86,17 @@ module.exports = {
           text4 === text ||
           text5 === text2 ||
           value9 === value2 ||
-          value6 === value ||
-          value7 === value ||
+          value6 === number ||
+          value7 === number ||
           item2.phoneNumber === text3 ||
           (text2 && value8 && value3 === value8);
         if (value82) {
           return (
-            item === text4 ||
-            item === text5 ||
+            senderId === text4 ||
+            senderId === text5 ||
             value4 === value6 ||
             value4 === value7 ||
-            item === item2.phoneNumber ||
+            senderId === item2.phoneNumber ||
             (value8 && value5 && value5 === value9) ||
             (value5 && value9 && value5 === value9)
           );
@@ -121,8 +121,8 @@ module.exports = {
     try {
       await sock.groupParticipantsUpdate(chatId, items, "remove");
       const allResult = await Promise.all(
-        items.map(async (item) => {
-          return "@" + item.split("@")[0];
+        items.map(async (senderId) => {
+          return "@" + senderId.split("@")[0];
         }),
       );
       const sendOptions = {

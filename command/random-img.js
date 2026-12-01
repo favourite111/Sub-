@@ -66,8 +66,8 @@ function mathHelper(args, arg = 1) {
     if (items2.length === 0) {
       break;
     }
-    const number = Math.floor(Math.random() * items2.length);
-    items.push(items2.splice(number, 1)[0]);
+    const picked = Math.floor(Math.random() * items2.length);
+    items.push(items2.splice(picked, 1)[0]);
   }
   return items;
 }

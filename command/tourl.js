@@ -12,19 +12,19 @@ async function fn(arg, arg2) {
   };
   return await downloadMediaMessage(arg, "buffer", {}, options);
 }
-function fn2(arg) {
-  const contextInfo = arg.message?.extendedTextMessage?.contextInfo;
+function fn2(msg) {
+  const contextInfo = msg.message?.extendedTextMessage?.contextInfo;
   if (!contextInfo?.quotedMessage) {
     return null;
   }
-  const options = {
-    remoteJid: arg.key.remoteJid,
+  const messageKey = {
+    remoteJid: msg.key.remoteJid,
     fromMe: false,
     id: contextInfo.stanzaId,
     participant: contextInfo.participant,
   };
   const pollMessage = {
-    key: options,
+    key: messageKey,
     message: contextInfo.quotedMessage,
   };
   return pollMessage;

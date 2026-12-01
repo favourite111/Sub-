@@ -35,8 +35,8 @@ module.exports = {
       };
       return await sock.sendMessage(chatId, content, sendOptions);
     }
-    const value = args[0]?.toLowerCase();
-    if (!value) {
+    const option = args[0]?.toLowerCase();
+    if (!option) {
       const sendOptions = {
         quoted: msg,
       };
@@ -59,9 +59,9 @@ module.exports = {
       "90d": 7776000,
       "3m": 7776000,
     };
-    if (!(value in options2)) {
+    if (!(option in options2)) {
       const content = {
-        text: "❌ Invalid option: *" + value + "*\n\nChoose: `off`, `24h`, `7d`, `90d`",
+        text: "❌ Invalid option: *" + option + "*\n\nChoose: `off`, `24h`, `7d`, `90d`",
         ...options,
       };
       const sendOptions = {
@@ -69,7 +69,7 @@ module.exports = {
       };
       return await sock.sendMessage(chatId, content, sendOptions);
     }
-    const value2 = options2[value];
+    const value2 = options2[option];
     try {
       await sock.sendMessage(chatId, {
         disappearingMessagesInChat: value2 === false ? false : value2,
@@ -85,7 +85,7 @@ module.exports = {
         "3m": "⏳ Disappearing messages set to *90 days*",
       };
       const content = {
-        text: options3[value],
+        text: options3[option],
         ...options,
       };
       const sendOptions = {

@@ -92,14 +92,14 @@ module.exports = {
       return await sock.sendMessage(chatId, content, sendOptions);
     }
     try {
-      const joinedPath = path.join(process.cwd(), "tmp");
-      if (!fs.existsSync(joinedPath)) {
-        fs.mkdirSync(joinedPath, {
+      const dirPath = path.join(process.cwd(), "tmp");
+      if (!fs.existsSync(dirPath)) {
+        fs.mkdirSync(dirPath, {
           recursive: true,
         });
       }
-      const joinedPath2 = path.join(joinedPath, "in_" + Date.now() + ".ogg");
-      const joinedPath3 = path.join(joinedPath, "out_" + Date.now() + ".ogg");
+      const joinedPath2 = path.join(dirPath, "in_" + Date.now() + ".ogg");
+      const joinedPath3 = path.join(dirPath, "out_" + Date.now() + ".ogg");
       fs.writeFileSync(joinedPath2, buffer);
       exec(
         'ffmpeg -y -i "' +

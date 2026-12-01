@@ -10,8 +10,8 @@ module.exports = {
   description: "Show detailed server system information",
   usage: ".sysinfo",
   ownerOnly: true,
-  async handler(sock, quoted, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId, channelInfo } = extra;
     try {
       const totalmemResult = os.totalmem();
       const freememResult = os.freemem();

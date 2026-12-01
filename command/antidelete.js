@@ -5,24 +5,24 @@ const { dataFile } = require("../utils/paths.js");
 const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
 const { writeFile } = require("fs/promises");
 const lightweightStore = require("../utils/lightweight_store.js");
-const map = new Map();
+const cache = new Map();
 const dataFileResult = dataFile("antidelete.json");
-const joinedPath = path.join(process.cwd(), "temp");
+const dirPath = path.join(process.cwd(), "temp");
 const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
-if (!fs.existsSync(joinedPath)) {
-  fs.mkdirSync(joinedPath, {
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
+if (!fs.existsSync(dirPath)) {
+  fs.mkdirSync(dirPath, {
     recursive: true,
   });
 }
 const callback = (pathPart) => {
   try {
-    const readdirSyncResult = fs.readdirSync(pathPart);
+    const files = fs.readdirSync(pathPart);
     let count = 0;
-    for (const value of readdirSyncResult) {
+    for (const value of files) {
       const joinedPath2 = path.join(pathPart, value);
       if (fs.statSync(joinedPath2).isFile()) {
         count += fs.statSync(joinedPath2).size;
@@ -36,11 +36,11 @@ const callback = (pathPart) => {
 };
 const callback2 = () => {
   try {
-    const callbackResult = callback(joinedPath);
+    const callbackResult = callback(dirPath);
     if (callbackResult > 200) {
-      const readdirSyncResult = fs.readdirSync(joinedPath);
-      for (const value of readdirSyncResult) {
-        const joinedPath2 = path.join(joinedPath, value);
+      const files = fs.readdirSync(dirPath);
+      for (const value of files) {
+        const joinedPath2 = path.join(dirPath, value);
         fs.unlinkSync(joinedPath2);
       }
     }
@@ -49,12 +49,12 @@ const callback2 = () => {
   }
 };
 setInterval(callback2, 60000);
-async function fileHelper() {
+async function loadData() {
   try {
-    if (flag) {
-      const getSetting = await lightweightStore.getSetting("global", "antidelete");
+    if (useDatabase) {
+      const setting = await lightweightStore.getSetting("global", "antidelete");
       return (
-        getSetting || {
+        setting || {
           enabled: false,
         }
       );
@@ -72,12 +72,12 @@ async function fileHelper() {
     };
   }
 }
-async function fileHelper2(arg) {
+async function saveData(data) {
   try {
-    if (flag) {
-      await lightweightStore.saveSetting("global", "antidelete", arg);
+    if (useDatabase) {
+      await lightweightStore.saveSetting("global", "antidelete", data);
     } else {
-      fs.writeFileSync(dataFileResult, JSON.stringify(arg, null, 2));
+      fs.writeFileSync(dataFileResult, JSON.stringify(data, null, 2));
     }
   } catch (err) {
     console.error("Config save error:", err);
@@ -85,7 +85,7 @@ async function fileHelper2(arg) {
 }
 async function storeMessage(sock, msg) {
   try {
-    const enabled = await fileHelper();
+    const enabled = await loadData();
     if (!enabled.enabled) {
       return;
     }
@@ -109,7 +109,7 @@ async function storeMessage(sock, msg) {
         for await (const value of stream) {
           fromResult = Buffer.concat([fromResult, value]);
         }
-        text3 = path.join(joinedPath, id + ".jpg");
+        text3 = path.join(dirPath, id + ".jpg");
         await writeFile(text3, fromResult);
         flag2 = true;
       } else if (message.videoMessage) {
@@ -120,7 +120,7 @@ async function storeMessage(sock, msg) {
         for await (const value of stream) {
           fromResult = Buffer.concat([fromResult, value]);
         }
-        text3 = path.join(joinedPath, id + ".mp4");
+        text3 = path.join(dirPath, id + ".mp4");
         await writeFile(text3, fromResult);
         flag2 = true;
       }
@@ -136,7 +136,7 @@ async function storeMessage(sock, msg) {
       for await (const value of stream) {
         fromResult = Buffer.concat([fromResult, value]);
       }
-      text3 = path.join(joinedPath, id + ".jpg");
+      text3 = path.join(dirPath, id + ".jpg");
       await writeFile(text3, fromResult);
     } else if (msg.message?.stickerMessage) {
       text2 = "sticker";
@@ -145,7 +145,7 @@ async function storeMessage(sock, msg) {
       for await (const value of stream) {
         fromResult = Buffer.concat([fromResult, value]);
       }
-      text3 = path.join(joinedPath, id + ".webp");
+      text3 = path.join(dirPath, id + ".webp");
       await writeFile(text3, fromResult);
     } else if (msg.message?.videoMessage) {
       text2 = "video";
@@ -155,7 +155,7 @@ async function storeMessage(sock, msg) {
       for await (const value of stream) {
         fromResult = Buffer.concat([fromResult, value]);
       }
-      text3 = path.join(joinedPath, id + ".mp4");
+      text3 = path.join(dirPath, id + ".mp4");
       await writeFile(text3, fromResult);
     } else if (msg.message?.audioMessage) {
       text2 = "audio";
@@ -166,10 +166,10 @@ async function storeMessage(sock, msg) {
       for await (const value2 of stream) {
         fromResult = Buffer.concat([fromResult, value2]);
       }
-      text3 = path.join(joinedPath, id + "." + value);
+      text3 = path.join(dirPath, id + "." + value);
       await writeFile(text3, fromResult);
     }
-    map.set(id, {
+    cache.set(id, {
       content: text,
       mediaType: text2,
       mediaPath: text3,
@@ -179,10 +179,10 @@ async function storeMessage(sock, msg) {
     });
     if (flag2 && text2 && fs.existsSync(text3)) {
       try {
-        const text4 = sock.user.id.split(":")[0] + "@s.whatsapp.net";
-        const value = remoteJid.split("@")[0];
+        const botJid = sock.user.id.split(":")[0] + "@s.whatsapp.net";
+        const number = remoteJid.split("@")[0];
         const options = {
-          caption: "*Anti-ViewOnce " + text2 + "*\nFrom: @" + value,
+          caption: "*Anti-ViewOnce " + text2 + "*\nFrom: @" + number,
           mentions: [remoteJid],
         };
         const options2 = options;
@@ -194,7 +194,7 @@ async function storeMessage(sock, msg) {
             image: options3,
             ...options2,
           };
-          await sock.sendMessage(text4, options4);
+          await sock.sendMessage(botJid, options4);
         } else if (text2 === "video") {
           const options3 = {
             url: text3,
@@ -203,7 +203,7 @@ async function storeMessage(sock, msg) {
             video: options3,
             ...options2,
           };
-          await sock.sendMessage(text4, options4);
+          await sock.sendMessage(botJid, options4);
         }
         try {
           fs.unlinkSync(text3);
@@ -216,24 +216,24 @@ async function storeMessage(sock, msg) {
 }
 async function handleMessageRevocation(sock, msg) {
   try {
-    const enabled = await fileHelper();
+    const enabled = await loadData();
     if (!enabled.enabled) {
       return;
     }
     const id = msg.message.protocolMessage.key.id;
     const remoteJid = msg.participant || msg.key.participant || msg.key.remoteJid;
-    const text = sock.user.id.split(":")[0] + "@s.whatsapp.net";
-    if (remoteJid.includes(sock.user.id) || remoteJid === text) {
+    const botJid = sock.user.id.split(":")[0] + "@s.whatsapp.net";
+    if (remoteJid.includes(sock.user.id) || remoteJid === botJid) {
       return;
     }
-    const cached = map.get(id);
+    const cached = cache.get(id);
     if (!cached) {
       return;
     }
     const sender = cached.sender;
-    const value = sender.split("@")[0];
+    const number = sender.split("@")[0];
     const value2 = cached.group ? (await sock.groupMetadata(cached.group)).subject : "";
-    const value3 = new Date().toLocaleString("en-US", {
+    const date = new Date().toLocaleString("en-US", {
       timeZone: process.env.TIMEZONE || "Asia/Karachi",
       hour12: true,
       hour: "2-digit",
@@ -246,9 +246,9 @@ async function handleMessageRevocation(sock, msg) {
     let value4 =
       "*🔰 ANTIDELETE REPORT 🔰*\n\n" +
       ("*🗑️ Deleted By:* @" + remoteJid.split("@")[0] + "\n") +
-      ("*👤 Sender:* @" + value + "\n") +
+      ("*👤 Sender:* @" + number + "\n") +
       ("*📱 Number:* " + sender + "\n") +
-      ("*🕒 Time:* " + value3 + "\n");
+      ("*🕒 Time:* " + date + "\n");
     if (value2) {
       value4 += "*👥 Group:* " + value2 + "\n";
     }
@@ -259,10 +259,10 @@ async function handleMessageRevocation(sock, msg) {
       text: value4,
       mentions: [remoteJid, sender],
     };
-    await sock.sendMessage(text, content);
+    await sock.sendMessage(botJid, content);
     if (cached.mediaType && fs.existsSync(cached.mediaPath)) {
       const options = {
-        caption: "*Deleted " + cached.mediaType + "*\nFrom: @" + value,
+        caption: "*Deleted " + cached.mediaType + "*\nFrom: @" + number,
         mentions: [sender],
       };
       const options2 = options;
@@ -276,7 +276,7 @@ async function handleMessageRevocation(sock, msg) {
               image: options3,
               ...options2,
             };
-            await sock.sendMessage(text, options4);
+            await sock.sendMessage(botJid, options4);
             break;
           case "sticker":
             const options5 = {
@@ -286,7 +286,7 @@ async function handleMessageRevocation(sock, msg) {
               sticker: options5,
               ...options2,
             };
-            await sock.sendMessage(text, options6);
+            await sock.sendMessage(botJid, options6);
             break;
           case "video":
             const options7 = {
@@ -296,7 +296,7 @@ async function handleMessageRevocation(sock, msg) {
               video: options7,
               ...options2,
             };
-            await sock.sendMessage(text, options8);
+            await sock.sendMessage(botJid, options8);
             break;
           case "audio":
             const options9 = {
@@ -308,14 +308,14 @@ async function handleMessageRevocation(sock, msg) {
               ptt: false,
               ...options2,
             };
-            await sock.sendMessage(text, options10);
+            await sock.sendMessage(botJid, options10);
             break;
         }
       } catch (err) {
         const content2 = {
           text: "⚠️ Error sending media: " + err.message,
         };
-        await sock.sendMessage(text, content2);
+        await sock.sendMessage(botJid, content2);
       }
       try {
         fs.unlinkSync(cached.mediaPath);
@@ -323,7 +323,7 @@ async function handleMessageRevocation(sock, msg) {
         console.error("Media cleanup error:", err);
       }
     }
-    map.delete(id);
+    cache.delete(id);
   } catch (err) {
     console.error("handleMessageRevocation error:", err);
   }
@@ -337,9 +337,9 @@ module.exports = {
   ownerOnly: true,
   async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
-    const enabled = await fileHelper();
-    const value = args[0]?.toLowerCase();
-    if (!value) {
+    const enabled = await loadData();
+    const option = args[0]?.toLowerCase();
+    if (!option) {
       const sendOptions = {
         quoted: msg,
       };
@@ -349,16 +349,16 @@ module.exports = {
           text:
             "*🔰 ANTIDELETE SETUP 🔰*\n\n" +
             ("*Current Status:* " + (enabled.enabled ? "✅ Enabled" : "❌ Disabled") + "\n") +
-            ("*Storage:* " + (flag ? "Database" : "File System") + "\n\n") +
+            ("*Storage:* " + (useDatabase ? "Database" : "File System") + "\n\n") +
             "*Commands:*\n• `.antidelete on` - Enable\n• `.antidelete off` - Disable\n\n*Features:*\n• Track deleted messages\n• Save deleted media\n• Auto-save ViewOnce media\n• Send reports to owner",
         },
         sendOptions,
       );
       return;
     }
-    if (value === "on") {
+    if (option === "on") {
       enabled.enabled = true;
-      await fileHelper2(enabled);
+      await saveData(enabled);
       const sendOptions = {
         quoted: msg,
       };
@@ -367,14 +367,14 @@ module.exports = {
         {
           text:
             "✅ *Antidelete enabled!*\n\n" +
-            ("Storage: " + (flag ? "Database" : "File System") + "\n\n") +
+            ("Storage: " + (useDatabase ? "Database" : "File System") + "\n\n") +
             "The bot will now:\n• Track all messages\n• Monitor deleted messages\n• Save ViewOnce media\n• Send deletion reports to owner",
         },
         sendOptions,
       );
-    } else if (value === "off") {
+    } else if (option === "off") {
       enabled.enabled = false;
-      await fileHelper2(enabled);
+      await saveData(enabled);
       const sendOptions = {
         quoted: msg,
       };
@@ -400,8 +400,8 @@ module.exports = {
   },
   handleMessageRevocation,
   storeMessage,
-  loadAntideleteConfig: fileHelper,
-  saveAntideleteConfig: fileHelper2,
+  loadAntideleteConfig: loadData,
+  saveAntideleteConfig: saveData,
 };
 module.exports.storeMessage = storeMessage;
 module.exports.handleMessageRevocation = handleMessageRevocation;

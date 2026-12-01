@@ -6,12 +6,12 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL || !!process.env.DATABASE_URL;
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL || !!process.env.DATABASE_URL;
 const dataFileResult = dataFile("warnings.json");
-async function fileHelper() {
-  if (flag) {
-    const getSetting = await lightweightStore.getSetting("global", "warnings");
-    return getSetting || {};
+async function loadData() {
+  if (useDatabase) {
+    const setting = await lightweightStore.getSetting("global", "warnings");
+    return setting || {};
   } else {
     if (!fs.existsSync(dataFileResult)) {
       fs.writeFileSync(dataFileResult, JSON.stringify({}), "utf8");
@@ -27,8 +27,8 @@ module.exports = {
   description: "Check warning count of a user",
   usage: ".warnings [@user]",
   groupOnly: true,
-  async handler(sock, message, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, message, args, extra) {
+    const { chatId, channelInfo } = extra;
     const items = message.message?.extendedTextMessage?.contextInfo?.mentionedJid || [];
     if (items.length === 0) {
       const content = {
@@ -42,7 +42,7 @@ module.exports = {
       return;
     }
     const item = items[0];
-    const value = await fileHelper();
+    const value = await loadData();
     const count = (value[chatId] && value[chatId][item]) || 0;
     const sendOptions = {
       quoted: message,
@@ -56,7 +56,7 @@ module.exports = {
           " has " +
           count +
           " warning(s).\n\nStorage: " +
-          (flag ? "Database" : "File System"),
+          (useDatabase ? "Database" : "File System"),
         mentions: [item],
         ...channelInfo,
       },

@@ -8,26 +8,26 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
 const dataFileResult = dataFile("mention.json");
-async function fileHelper() {
+async function loadData() {
   try {
-    if (flag) {
-      const getSettingResult = await lightweightStore.getSetting("global", "mention");
+    if (useDatabase) {
+      const setting = await lightweightStore.getSetting("global", "mention");
       if (
-        getSettingResult &&
-        typeof getSettingResult.assetPath === "string" &&
-        getSettingResult.assetPath.endsWith("assets/mention_default.webp")
+        setting &&
+        typeof setting.assetPath === "string" &&
+        setting.assetPath.endsWith("assets/mention_default.webp")
       ) {
         const options = {
-          enabled: !!getSettingResult.enabled,
+          enabled: !!setting.enabled,
           assetPath: "",
           type: "text",
         };
         return options;
       }
       return (
-        getSettingResult || {
+        setting || {
           enabled: false,
           assetPath: "",
           type: "text",
@@ -58,35 +58,35 @@ async function fileHelper() {
     };
   }
 }
-async function fileHelper2(arg) {
-  if (flag) {
-    await lightweightStore.saveSetting("global", "mention", arg);
+async function ensureDataFile(data) {
+  if (useDatabase) {
+    await lightweightStore.saveSetting("global", "mention", data);
   } else {
-    const joinedPath = path.join(process.cwd(), "data");
-    if (!fs.existsSync(joinedPath)) {
-      fs.mkdirSync(joinedPath, {
+    const dirPath = path.join(process.cwd(), "data");
+    if (!fs.existsSync(dirPath)) {
+      fs.mkdirSync(dirPath, {
         recursive: true,
       });
     }
-    fs.writeFileSync(dataFileResult, JSON.stringify(arg, null, 2));
+    fs.writeFileSync(dataFileResult, JSON.stringify(data, null, 2));
   }
 }
 async function fileHelper3(assetPath) {
   try {
-    const joinedPath = path.join(process.cwd(), assetPath.assetPath);
-    if (assetPath.assetPath.endsWith("mention_default.webp") && !fs.existsSync(joinedPath)) {
-      const joinedPath2 = path.join(process.cwd(), "assets", "stickintro.webp");
-      if (fs.existsSync(joinedPath2)) {
-        fs.copyFileSync(joinedPath2, joinedPath);
+    const dirPath = path.join(process.cwd(), assetPath.assetPath);
+    if (assetPath.assetPath.endsWith("mention_default.webp") && !fs.existsSync(dirPath)) {
+      const filePath = path.join(process.cwd(), "assets", "stickintro.webp");
+      if (fs.existsSync(filePath)) {
+        fs.copyFileSync(filePath, dirPath);
       } else {
-        const dirnameResult = path.dirname(joinedPath);
+        const dirnameResult = path.dirname(dirPath);
         if (!fs.existsSync(dirnameResult)) {
           fs.mkdirSync(dirnameResult, {
             recursive: true,
           });
         }
         fs.writeFileSync(
-          joinedPath.replace(".webp", ".txt"),
+          dirPath.replace(".webp", ".txt"),
           "Default mention sticker not available",
         );
       }
@@ -103,7 +103,7 @@ async function handleMentionDetection(sock, endsWith, msg) {
     if (!endsWith?.endsWith("@g.us")) {
       return;
     }
-    const value = await fileHelper();
+    const value = await loadData();
     await fileHelper3(value);
     if (!value.enabled) {
       return;
@@ -171,8 +171,8 @@ async function handleMentionDetection(sock, endsWith, msg) {
       );
       return;
     }
-    const joinedPath = path.join(process.cwd(), value.assetPath);
-    if (!fs.existsSync(joinedPath)) {
+    const dirPath = path.join(process.cwd(), value.assetPath);
+    if (!fs.existsSync(dirPath)) {
       const sendOptions = {
         quoted: msg,
       };
@@ -193,7 +193,7 @@ async function handleMentionDetection(sock, endsWith, msg) {
         await sock.sendMessage(
           endsWith,
           {
-            sticker: fs.readFileSync(joinedPath),
+            sticker: fs.readFileSync(dirPath),
           },
           sendOptions,
         );
@@ -201,14 +201,14 @@ async function handleMentionDetection(sock, endsWith, msg) {
       }
       const options2 = {};
       if (value.type === "image") {
-        options2.image = fs.readFileSync(joinedPath);
+        options2.image = fs.readFileSync(dirPath);
       } else if (value.type === "video") {
-        options2.video = fs.readFileSync(joinedPath);
+        options2.video = fs.readFileSync(dirPath);
         if (value.gifPlayback) {
           options2.gifPlayback = true;
         }
       } else if (value.type === "audio") {
-        options2.audio = fs.readFileSync(joinedPath);
+        options2.audio = fs.readFileSync(dirPath);
         if (value.mimetype) {
           options2.mimetype = value.mimetype;
         } else {
@@ -218,7 +218,7 @@ async function handleMentionDetection(sock, endsWith, msg) {
           options2.ptt = value.ptt;
         }
       } else if (value.type === "text") {
-        options2.text = fs.readFileSync(joinedPath, "utf8");
+        options2.text = fs.readFileSync(dirPath, "utf8");
       } else {
         options2.text = "Hi";
       }
@@ -242,13 +242,13 @@ async function handleMentionDetection(sock, endsWith, msg) {
     console.error("handleMentionDetection error:", err);
   }
 }
-async function sendHelper(sock, arg, message, arg2) {
+async function sendHelper(sock, chatId, message, arg2) {
   const sendOptions = {
     quoted: message,
   };
   if (!arg2) {
     return sock.sendMessage(
-      arg,
+      chatId,
       {
         text: "❌ *Only Owner or Sudo can use this command*",
       },
@@ -262,7 +262,7 @@ async function sendHelper(sock, arg, message, arg2) {
   };
   if (!quotedMessage) {
     return sock.sendMessage(
-      arg,
+      chatId,
       {
         text: "❌ *Reply to a message or media*\n\nSupported: text, sticker, image, video, audio",
       },
@@ -294,7 +294,7 @@ async function sendHelper(sock, arg, message, arg2) {
     text = "text";
   } else {
     return sock.sendMessage(
-      arg,
+      chatId,
       {
         text: "❌ *Unsupported media type*\n\nReply to: text, sticker, image, video, or audio",
       },
@@ -311,7 +311,7 @@ async function sendHelper(sock, arg, message, arg2) {
     };
     if (!length.length) {
       return sock.sendMessage(
-        arg,
+        chatId,
         {
           text: "❌ *Empty text*",
         },
@@ -337,7 +337,7 @@ async function sendHelper(sock, arg, message, arg2) {
         quoted: message,
       };
       return sock.sendMessage(
-        arg,
+        chatId,
         {
           text: "❌ *Failed to download media*",
         },
@@ -350,7 +350,7 @@ async function sendHelper(sock, arg, message, arg2) {
       quoted: message,
     };
     return sock.sendMessage(
-      arg,
+      chatId,
       {
         text: "❌ *File too large*\n\nMaximum size: 1 MB",
       },
@@ -390,12 +390,12 @@ async function sendHelper(sock, arg, message, arg2) {
   } else if (text === "text") {
     text3 = "txt";
   }
-  const assetPath = await fileHelper();
+  const assetPath = await loadData();
   try {
     const joinedPath = path.join(process.cwd(), "assets");
     if (fs.existsSync(joinedPath)) {
-      const readdirSyncResult = fs.readdirSync(joinedPath);
-      for (const startsWith of readdirSyncResult) {
+      const files = fs.readdirSync(joinedPath);
+      for (const startsWith of files) {
         if (startsWith.startsWith("mention_custom.")) {
           try {
             fs.unlinkSync(path.join(joinedPath, startsWith));
@@ -419,13 +419,13 @@ async function sendHelper(sock, arg, message, arg2) {
     console.warn("cleanup previous assets failed:", err?.message || err);
   }
   const text4 = "mention_custom." + text3;
-  const joinedPath = path.join(process.cwd(), "assets");
-  if (!fs.existsSync(joinedPath)) {
-    fs.mkdirSync(joinedPath, {
+  const dirPath = path.join(process.cwd(), "assets");
+  if (!fs.existsSync(dirPath)) {
+    fs.mkdirSync(dirPath, {
       recursive: true,
     });
   }
-  const joinedPath2 = path.join(joinedPath, text4);
+  const joinedPath2 = path.join(dirPath, text4);
   try {
     fs.writeFileSync(joinedPath2, length);
   } catch (err) {
@@ -434,14 +434,14 @@ async function sendHelper(sock, arg, message, arg2) {
       quoted: message,
     };
     return sock.sendMessage(
-      arg,
+      chatId,
       {
         text: "❌ *Failed to save file*",
       },
       sendOptions4,
     );
   }
-  const value2 = await fileHelper();
+  const value2 = await loadData();
   value2.assetPath = path.join("assets", text4);
   value2.type = text;
   if (text === "audio") {
@@ -453,18 +453,18 @@ async function sendHelper(sock, arg, message, arg2) {
   if (text === "video") {
     value2.gifPlayback = flag3;
   }
-  await fileHelper2(value2);
+  await ensureDataFile(value2);
   const content = {
     text:
       "✅ *Mention reply updated!*\n\nType: " +
       text +
       "\nStorage: " +
-      (flag ? "Database" : "File System"),
+      (useDatabase ? "Database" : "File System"),
   };
   const sendOptions4 = {
     quoted: message,
   };
-  return sock.sendMessage(arg, content, sendOptions4);
+  return sock.sendMessage(chatId, content, sendOptions4);
 }
 module.exports = {
   command: "mention",
@@ -475,8 +475,8 @@ module.exports = {
   ownerOnly: true,
   async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
-    const search = args[0]?.toLowerCase();
-    if (!search || !["on", "off"].includes(search)) {
+    const option = args[0]?.toLowerCase();
+    if (!option || !["on", "off"].includes(option)) {
       const sendOptions = {
         quoted: msg,
       };
@@ -488,15 +488,15 @@ module.exports = {
         sendOptions,
       );
     }
-    const enabled = await fileHelper();
-    enabled.enabled = search === "on";
-    await fileHelper2(enabled);
+    const enabled = await loadData();
+    enabled.enabled = option === "on";
+    await ensureDataFile(enabled);
     const content = {
       text:
         "✅ *Mention reply " +
         (enabled.enabled ? "enabled" : "disabled") +
         "*\n\nStorage: " +
-        (flag ? "Database" : "File System"),
+        (useDatabase ? "Database" : "File System"),
     };
     const sendOptions = {
       quoted: msg,

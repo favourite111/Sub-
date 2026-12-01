@@ -54,19 +54,19 @@ module.exports = {
             encodeURIComponent(text3) +
             "&voicename=jane",
         );
-        const options2 = {
+        const requestOptions = {
           responseType: "arraybuffer",
           headers: {},
           timeout: 30000,
         };
-        options2.headers["User-Agent"] = "Mozilla/5.0";
-        const cached2 = await axios.get(cached.data.url, options2);
+        requestOptions.headers["User-Agent"] = "Mozilla/5.0";
+        const cached2 = await axios.get(cached.data.url, requestOptions);
         const fromResult = Buffer.from(cached2.data);
         const options3 = {
           delete: sentMessage.key,
         };
         await sock.sendMessage(chatId, options3);
-        const options4 = {
+        const newsletterInfo = {
           newsletterJid: text,
           newsletterName: "𝐒𝐔𝐁𝐙𝐄𝐑𝐎 𝐌𝐃 𝐕𝟕",
           serverMessageId: 1,
@@ -83,7 +83,7 @@ module.exports = {
         const options6 = {
           forwardingScore: 999,
           isForwarded: true,
-          forwardedNewsletterMessageInfo: options4,
+          forwardedNewsletterMessageInfo: newsletterInfo,
           externalAdReply: options5,
         };
         const sendOptions2 = {

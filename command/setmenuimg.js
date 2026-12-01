@@ -105,7 +105,7 @@ module.exports = {
       const mimetype = quotedMessage[found];
       const value = mimetype.mimetype || (found === "videoMessage" ? "video/mp4" : "image/jpeg");
       const value2 = found === "videoMessage";
-      const options3 = {
+      const messageKey = {
         remoteJid: chatId,
         id: stanzaId,
         fromMe: false,
@@ -113,17 +113,17 @@ module.exports = {
           msg.message?.extendedTextMessage?.contextInfo?.participant || msg.key.participant,
       };
       const pollMessage = {
-        key: options3,
+        key: messageKey,
         message: quotedMessage,
       };
-      const downloadMediaMessageResult = await downloadMediaMessage(pollMessage, "buffer", {});
-      if (!downloadMediaMessageResult) {
+      const mediaBuffer = await downloadMediaMessage(pollMessage, "buffer", {});
+      if (!mediaBuffer) {
         throw new Error("Failed to download media");
       }
       const value3 = fn(value);
       const value4 = "menuimg_" + Date.now() + value3;
       filePath = path.join(os.tmpdir(), value4);
-      fs_extra.writeFileSync(filePath, downloadMediaMessageResult);
+      fs_extra.writeFileSync(filePath, mediaBuffer);
       const form_data2 = new form_data();
       form_data2.append("file", fs_extra.createReadStream(filePath), value4);
       form_data2.append("path", options.DEFAULT_PATH);

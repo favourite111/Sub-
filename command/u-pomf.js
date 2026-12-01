@@ -67,13 +67,13 @@ module.exports = {
       } else if (quotedMessage[replace].fileName) {
         text = quotedMessage[replace].fileName.split(".").pop() || "bin";
       }
-      const joinedPath = path.join("./temp");
-      if (!fs.existsSync(joinedPath)) {
-        fs.mkdirSync(joinedPath, {
+      const dirPath = path.join("./temp");
+      if (!fs.existsSync(dirPath)) {
+        fs.mkdirSync(dirPath, {
           recursive: true,
         });
       }
-      const joinedPath2 = path.join(joinedPath, "pomf_" + Date.now() + "." + text);
+      const joinedPath2 = path.join(dirPath, "pomf_" + Date.now() + "." + text);
       fs.writeFileSync(joinedPath2, fromResult);
       const uploadToPomf2Result = await uploadToPomf2(joinedPath2);
       const content = {

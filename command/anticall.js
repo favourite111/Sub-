@@ -5,14 +5,14 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
 const text = "./data/anticall.json";
-async function fileHelper() {
+async function loadData() {
   try {
-    if (flag) {
-      const getSetting = await lightweightStore.getSetting("global", "anticall");
+    if (useDatabase) {
+      const setting = await lightweightStore.getSetting("global", "anticall");
       return (
-        getSetting || {
+        setting || {
           enabled: false,
         }
       );
@@ -35,9 +35,9 @@ async function fileHelper() {
     };
   }
 }
-async function fileHelper2(arg) {
+async function ensureDataFile(arg) {
   try {
-    if (flag) {
+    if (useDatabase) {
       const options = {
         enabled: !!arg,
       };
@@ -66,7 +66,7 @@ module.exports = {
   ownerOnly: true,
   async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
-    const enabled = await fileHelper();
+    const enabled = await loadData();
     const lower = args.join(" ").trim().toLowerCase();
     if (!lower || !["on", "off", "status"].includes(lower)) {
       const sendOptions = {
@@ -78,7 +78,7 @@ module.exports = {
           text:
             "*ANTICALL SETTINGS*\n\n📵 Auto-block incoming calls\n\n*Usage:*\n• `.anticall on` - Enable\n• `.anticall off` - Disable\n• `.anticall status` - Current status\n\n" +
             ("*Current Status:* " + (enabled.enabled ? "✅ ENABLED" : "❌ DISABLED") + "\n") +
-            ("*Storage:* " + (flag ? "Database" : "File System")),
+            ("*Storage:* " + (useDatabase ? "Database" : "File System")),
         },
         sendOptions,
       );
@@ -93,7 +93,7 @@ module.exports = {
           text:
             "📵 *Anticall Status*\n\n" +
             ("Current: " + (enabled.enabled ? "✅ *ENABLED*" : "❌ *DISABLED*") + "\n") +
-            ("Storage: " + (flag ? "Database" : "File System") + "\n\n") +
+            ("Storage: " + (useDatabase ? "Database" : "File System") + "\n\n") +
             ("" +
               (enabled.enabled
                 ? "All incoming calls will be rejected and blocked."
@@ -103,7 +103,7 @@ module.exports = {
       );
     }
     const value = lower === "on";
-    await fileHelper2(value);
+    await ensureDataFile(value);
     const sendOptions = {
       quoted: msg,
     };
@@ -122,6 +122,6 @@ module.exports = {
       sendOptions,
     );
   },
-  readState: fileHelper,
-  writeState: fileHelper2,
+  readState: loadData,
+  writeState: ensureDataFile,
 };

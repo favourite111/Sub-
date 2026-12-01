@@ -6,9 +6,9 @@ module.exports = {
   category: "stalk",
   description: "Lookup GitHub user profile",
   usage: ".github <username>",
-  async handler(sock, msg, length, extra) {
+  async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
-    if (!length.length) {
+    if (!args.length) {
       const sendOptions = {
         quoted: msg,
       };
@@ -20,9 +20,9 @@ module.exports = {
         sendOptions,
       );
     }
-    const value = length[0];
+    const option = args[0];
     try {
-      const text = "https://discardapi.onrender.com/api/stalk/github?apikey=guru&url=" + value;
+      const text = "https://discardapi.onrender.com/api/stalk/github?apikey=guru&url=" + option;
       const { data } = await axios.get(text, {
         timeout: 45000,
         headers: {

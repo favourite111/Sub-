@@ -102,8 +102,8 @@ module.exports = {
       let count = 0;
       let count2 = 0;
       items.forEach((entry) => {
-        const value2 = entry.id.split("@")[0];
-        const text3 = entry.notify || "User_" + value2;
+        const number = entry.id.split("@")[0];
+        const text3 = entry.notify || "User_" + number;
         const value3 = entry.admin === "admin" || entry.admin === "superadmin";
         if (value3) {
           count++;
@@ -114,7 +114,7 @@ module.exports = {
         text2 +=
           "BEGIN:VCARD\nVERSION:3.0\n" +
           ("FN:" + value4 + "\n") +
-          ("TEL;TYPE=CELL:+" + value2 + "\n") +
+          ("TEL;TYPE=CELL:+" + number + "\n") +
           ("NOTE:From " +
             groupMetadataResult.subject +
             " | Role: " +
@@ -122,11 +122,11 @@ module.exports = {
             "\n") +
           "END:VCARD\n\n";
       });
-      const joinedPath = path.join(os.tmpdir(), "subzero_vcf");
-      await fs_extra.ensureDir(joinedPath);
+      const dirPath = path.join(os.tmpdir(), "subzero_vcf");
+      await fs_extra.ensureDir(dirPath);
       const replaced = groupMetadataResult.subject.replace(/[^\w\s]/g, "").replace(/\s+/g, "_");
       const now = Date.now();
-      const joinedPath2 = path.join(joinedPath, replaced + "_" + now + ".vcf");
+      const joinedPath2 = path.join(dirPath, replaced + "_" + now + ".vcf");
       await fs_extra.writeFile(joinedPath2, text2);
       const statResult = await fs_extra.stat(joinedPath2);
       const formatted = (statResult.size / 1024).toFixed(2);
@@ -134,7 +134,7 @@ module.exports = {
         delete: sentMessage.key,
       };
       await sock.sendMessage(chatId, options2);
-      const value2 = new Date().toLocaleString("en-US", {
+      const date = new Date().toLocaleString("en-US", {
         timeZone: process.env.TIMEZONE || "Africa/Harare",
         hour12: true,
         hour: "2-digit",
@@ -164,7 +164,7 @@ module.exports = {
             "\n┃ 📦 *File Size:* " +
             formatted +
             " KB\n┃ 📅 *Generated:* " +
-            value2 +
+            date +
             "\n┃\n┣━━━〔 *📋 FILE INFO* 〕━━━┈\n┃\n┃ • Filename: " +
             replaced +
             "_contacts.vcf\n┃ • Format: VCard 3.0\n┃ • Admins tagged with [ADMIN]\n┃ • Compatible with all phones\n┃\n┣━━━〔 *📱 HOW TO USE* 〕━━━┈\n┃\n┃ 1. Download the VCF file\n┃ 2. Open on your phone\n┃ 3. Import to contacts\n┃ 4. All members saved!\n┃\n╰━━━━━━━━━━━━━━━━━━━━━━━━━━━┈\n> " +

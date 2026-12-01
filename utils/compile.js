@@ -4,8 +4,8 @@ const { promisify } = require("util");
 const fs = require("fs");
 const path = require("path");
 const promisifyResult = promisify(exec);
-const joinedPath = path.join(process.cwd(), "utils");
-const joinedPath2 = path.join(joinedPath, "bin");
+const dirPath = path.join(process.cwd(), "utils");
+const joinedPath2 = path.join(dirPath, "bin");
 const items = [
   {
     src: "dna.cpp",
@@ -31,7 +31,7 @@ async function compileAll() {
     });
   }
   for (const { src, bin } of items) {
-    const joinedPath3 = path.join(joinedPath, src);
+    const joinedPath3 = path.join(dirPath, src);
     const joinedPath4 = path.join(joinedPath2, bin);
     if (!fs.existsSync(joinedPath3)) {
       console.warn("[compile] Source not found: " + joinedPath3);

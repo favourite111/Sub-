@@ -13,7 +13,7 @@ module.exports = {
     const joined = args.join(" ");
     const filtered = joined
       .split("|")
-      .map((item) => item.trim())
+      .map((text) => text.trim())
       .filter(Boolean);
     if (filtered.length < 3) {
       const sendOptions = {

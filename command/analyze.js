@@ -10,20 +10,20 @@ const count = 60000;
 function fn(message) {
   return message?.message?.extendedTextMessage?.contextInfo?.quotedMessage || null;
 }
-async function sendHelper(sock, arg, arg2, quoted, length, fileName) {
-  if (length.length > count) {
-    const joinedPath = path.join(process.cwd(), "temp", fileName);
-    fs.mkdirSync(path.dirname(joinedPath), {
+async function sendHelper(sock, chatId, arg2, quoted, data, fileName) {
+  if (data.length > count) {
+    const dirPath = path.join(process.cwd(), "temp", fileName);
+    fs.mkdirSync(path.dirname(dirPath), {
       recursive: true,
     });
-    fs.writeFileSync(joinedPath, length);
+    fs.writeFileSync(dirPath, data);
     const sendOptions = {
       quoted,
     };
     await sock.sendMessage(
-      arg,
+      chatId,
       {
-        document: fs.readFileSync(joinedPath),
+        document: fs.readFileSync(dirPath),
         mimetype: "text/plain",
         fileName,
         caption: "📈 Result too large for WhatsApp, sent as file.",
@@ -32,17 +32,17 @@ async function sendHelper(sock, arg, arg2, quoted, length, fileName) {
       sendOptions,
     );
     try {
-      fs.unlinkSync(joinedPath);
+      fs.unlinkSync(dirPath);
     } catch {}
   } else {
     const content = {
-      text: length,
+      text: data,
       ...arg2,
     };
     const sendOptions = {
       quoted,
     };
-    await sock.sendMessage(arg, content, sendOptions);
+    await sock.sendMessage(chatId, content, sendOptions);
   }
 }
 module.exports = {
@@ -51,8 +51,8 @@ module.exports = {
   category: "utility",
   description: "Deep text analysis: reading level, sentiment, word stats (C++ powered)",
   usage: ".analyze <text or reply to any message/file>",
-  async handler(sock, quoted, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId, channelInfo } = extra;
     const getBinResult = getBin("analyze");
     if (!fs.existsSync(getBinResult)) {
       const content = {
@@ -89,8 +89,8 @@ module.exports = {
       quoted,
     };
     await sock.sendMessage(chatId, content, sendOptions);
-    const joinedPath = path.join(process.cwd(), "temp");
-    fs.mkdirSync(joinedPath, {
+    const dirPath = path.join(process.cwd(), "temp");
+    fs.mkdirSync(dirPath, {
       recursive: true,
     });
     const now = Date.now();
@@ -104,9 +104,9 @@ module.exports = {
           message: options,
         };
         const options22 = options2;
-        const downloadMediaMessageResult = await downloadMediaMessage(options22, "buffer", {});
-        const joinedPath2 = path.join(joinedPath, "analyze_in_" + now + ".txt");
-        fs.writeFileSync(joinedPath2, downloadMediaMessageResult);
+        const mediaBuffer = await downloadMediaMessage(options22, "buffer", {});
+        const joinedPath2 = path.join(dirPath, "analyze_in_" + now + ".txt");
+        fs.writeFileSync(joinedPath2, mediaBuffer);
         const promisifyResultResult = await promisifyResult(
           '"' + getBinResult + '" --file "' + joinedPath2 + '"',
           {
@@ -118,7 +118,7 @@ module.exports = {
           fs.unlinkSync(joinedPath2);
         } catch {}
       } else {
-        const joinedPath2 = path.join(joinedPath, "analyze_in_" + now + ".txt");
+        const joinedPath2 = path.join(dirPath, "analyze_in_" + now + ".txt");
         fs.writeFileSync(joinedPath2, text2);
         const promisifyResultResult = await promisifyResult(
           '"' + getBinResult + '" --file "' + joinedPath2 + '"',

@@ -8,7 +8,7 @@ module.exports = {
   category: "download",
   description: "Download a GitHub repository as zip",
   usage: ".gitclone <url> OR <username> <repo>",
-  async handler(sock, msg, length, extra) {
+  async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
     const content = {
       text: "⏳",
@@ -18,7 +18,7 @@ module.exports = {
       react: content,
     };
     await sock.sendMessage(chatId, options);
-    if (!length || length.length === 0) {
+    if (!args || args.length === 0) {
       const content2 = {
         text: "❌",
         key: msg.key,
@@ -40,8 +40,8 @@ module.exports = {
     let text2 = "";
     let text3 = "";
     let text4 = "main";
-    if (length[0].startsWith("http")) {
-      const replaced = length[0].replace(/\.git$/, "");
+    if (args[0].startsWith("http")) {
+      const replaced = args[0].replace(/\.git$/, "");
       const parts = replaced.split("/");
       text3 = parts[parts.length - 1];
       text2 = replaced;
@@ -49,11 +49,11 @@ module.exports = {
         text2 += "/";
       }
       text2 += "archive/refs/heads/main.zip";
-    } else if (length.length >= 2) {
-      const value = length[0];
-      const value2 = length[1];
+    } else if (args.length >= 2) {
+      const option = args[0];
+      const value2 = args[1];
       text3 = value2;
-      text2 = "https://github.com/" + value + "/" + value2 + "/archive/refs/heads/main.zip";
+      text2 = "https://github.com/" + option + "/" + value2 + "/archive/refs/heads/main.zip";
     } else {
       const content2 = {
         text: "❌",
@@ -102,7 +102,7 @@ module.exports = {
             "✅ *Download Ready*\n\n" +
             ("📁 *Repository:* " + text3 + "\n") +
             ("🌿 *Branch:* " + text4 + "\n") +
-            ("🔗 *URL:* " + length[0] + "\n\n") +
+            ("🔗 *URL:* " + args[0] + "\n\n") +
             ("> " + footer),
           contextInfo: {
             externalAdReply: {
@@ -110,9 +110,9 @@ module.exports = {
               body: "" + text3,
               thumbnailUrl: text,
               mediaType: 1,
-              sourceUrl: length[0].startsWith("http")
-                ? length[0]
-                : "https://github.com/" + length[0] + "/" + length[1],
+              sourceUrl: args[0].startsWith("http")
+                ? args[0]
+                : "https://github.com/" + args[0] + "/" + args[1],
               renderLargerThumbnail: false,
               showAdAttribution: false,
             },
@@ -154,7 +154,7 @@ module.exports = {
                 "✅ *Download Ready*\n\n" +
                 ("📁 *Repository:* " + text3 + "\n") +
                 ("🌿 *Branch:* " + text4 + "\n") +
-                ("🔗 *URL:* " + length[0] + "\n\n") +
+                ("🔗 *URL:* " + args[0] + "\n\n") +
                 ("> " + footer),
               contextInfo: {
                 externalAdReply: {
@@ -162,9 +162,9 @@ module.exports = {
                   body: "" + text3,
                   thumbnailUrl: text,
                   mediaType: 1,
-                  sourceUrl: length[0].startsWith("http")
-                    ? length[0]
-                    : "https://github.com/" + length[0] + "/" + length[1],
+                  sourceUrl: args[0].startsWith("http")
+                    ? args[0]
+                    : "https://github.com/" + args[0] + "/" + args[1],
                   renderLargerThumbnail: false,
                   showAdAttribution: false,
                 },

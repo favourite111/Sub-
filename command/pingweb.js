@@ -6,8 +6,8 @@ module.exports = {
   category: "general",
   description: "Check bot response time and ping a website",
   usage: ".pingweb [website URL]",
-  async handler(sock, quoted, args, arg) {
-    const { chatId, channelInfo, rawText } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId, channelInfo, rawText } = extra;
     const text = rawText.match(/^[.!#]/)?.[0] || ".";
     const trimmed = rawText.slice(text.length).trim();
     const parts = trimmed.split(/\s+/);
@@ -32,14 +32,14 @@ module.exports = {
         }
         const uRL = new URL(trimmed22);
         const now3 = Date.now();
-        const options = {
+        const requestOptions = {
           timeout: 10000,
           validateStatus: () => true,
           headers: {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
           },
         };
-        const cached = await axios.get(trimmed22, options);
+        const cached = await axios.get(trimmed22, requestOptions);
         const now4 = Date.now();
         const value2 = now4 - now3;
         text2 += "\n\n🌐 *Website:* " + uRL.hostname;

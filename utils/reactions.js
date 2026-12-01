@@ -6,13 +6,13 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL || !!process.env.DATABASE_URL;
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL || !!process.env.DATABASE_URL;
 const dataFileResult = dataFile("userGroupData.json");
 async function loadCommandReactState() {
   try {
-    if (flag) {
-      const getSettingResult = await lightweightStore.getSetting("global", "userGroupData");
-      return getSettingResult?.autoReaction || false;
+    if (useDatabase) {
+      const setting = await lightweightStore.getSetting("global", "userGroupData");
+      return setting?.autoReaction || false;
     } else if (fs.existsSync(dataFileResult)) {
       const parsed = JSON.parse(fs.readFileSync(dataFileResult, "utf-8").toString());
       return parsed.autoReaction || false;
@@ -24,27 +24,27 @@ let flag2 = false;
 loadCommandReactState().then((arg) => {
   flag2 = arg;
 });
-async function addCommandReaction(sock, key) {
+async function addCommandReaction(sock, msg) {
   if (!flag2) {
     return;
   }
-  if (!key?.key?.id) {
+  if (!msg?.key?.id) {
     return;
   }
-  await sock.sendMessage(key.key.remoteJid, {
+  await sock.sendMessage(msg.key.remoteJid, {
     react: {
       text: "⏳",
-      key: key.key,
+      key: msg.key,
     },
   });
 }
 async function setCommandReactState(arg) {
   flag2 = arg;
   try {
-    if (flag) {
-      const options = (await lightweightStore.getSetting("global", "userGroupData")) || {};
-      options.autoReaction = arg;
-      await lightweightStore.saveSetting("global", "userGroupData", options);
+    if (useDatabase) {
+      const setting = (await lightweightStore.getSetting("global", "userGroupData")) || {};
+      setting.autoReaction = arg;
+      await lightweightStore.saveSetting("global", "userGroupData", setting);
     } else {
       let options = {};
       if (fs.existsSync(dataFileResult)) {

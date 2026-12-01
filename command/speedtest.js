@@ -9,8 +9,8 @@ module.exports = {
   description: "Test internet speed of the server",
   usage: ".speedtest",
   ownerOnly: true,
-  async handler(sock, quoted, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId, channelInfo } = extra;
     const content = {
       text: "🔄 *Testing internet speed...*\n\nPlease wait, this may take a moment.",
       ...channelInfo,

@@ -10,19 +10,19 @@ async function fn(arg, arg2) {
   };
   return await downloadMediaMessage(arg, "buffer", {}, options);
 }
-function fn2(arg) {
-  const contextInfo = arg.message?.extendedTextMessage?.contextInfo;
+function fn2(msg) {
+  const contextInfo = msg.message?.extendedTextMessage?.contextInfo;
   if (!contextInfo?.quotedMessage) {
     return null;
   }
-  const options = {
-    remoteJid: arg.key.remoteJid,
+  const messageKey = {
+    remoteJid: msg.key.remoteJid,
     fromMe: false,
     id: contextInfo.stanzaId,
     participant: contextInfo.participant,
   };
   const pollMessage = {
-    key: options,
+    key: messageKey,
     message: contextInfo.quotedMessage,
   };
   return pollMessage;
@@ -91,13 +91,13 @@ module.exports = {
       if (!buffer) {
         throw new Error("Failed to download media");
       }
-      const joinedPath = path.join(process.cwd(), "tmp");
-      if (!fs.existsSync(joinedPath)) {
-        fs.mkdirSync(joinedPath, {
+      const dirPath = path.join(process.cwd(), "tmp");
+      if (!fs.existsSync(dirPath)) {
+        fs.mkdirSync(dirPath, {
           recursive: true,
         });
       }
-      const joinedPath2 = path.join(joinedPath, "" + Date.now() + search);
+      const joinedPath2 = path.join(dirPath, "" + Date.now() + search);
       fs.writeFileSync(joinedPath2, buffer);
       let text = "";
       try {

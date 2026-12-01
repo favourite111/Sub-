@@ -10,23 +10,23 @@ const node_webpmux = require("node-webpmux");
 const pino = require("pino");
 fluent_ffmpeg.setFfmpegPath(ffmpeg.path);
 const footer = config.footer;
-const joinedPath = path.join(process.cwd(), "temp");
+const dirPath = path.join(process.cwd(), "temp");
 const pinoResult = pino({
   level: "silent",
 });
-if (!fs_extra.existsSync(joinedPath)) {
-  fs_extra.mkdirSync(joinedPath, {
+if (!fs_extra.existsSync(dirPath)) {
+  fs_extra.mkdirSync(dirPath, {
     recursive: true,
   });
 }
-function fileHelper(buffer) {
+function saveData(buffer) {
   return new Promise((resolve, reject) => {
     const joinedPath2 = path.join(
-      joinedPath,
+      dirPath,
       crypto.randomBytes(6).readUIntLE(0, 6).toString(36) + ".mp4",
     );
     const joinedPath3 = path.join(
-      joinedPath,
+      dirPath,
       crypto.randomBytes(6).readUIntLE(0, 6).toString(36) + ".webp",
     );
     fs_extra.writeFileSync(joinedPath2, buffer);
@@ -150,7 +150,7 @@ module.exports = {
         },
         sendOptions,
       );
-      const options2 = {
+      const messageKey = {
         remoteJid: chatId,
         id: stanzaId,
         fromMe: false,
@@ -158,19 +158,19 @@ module.exports = {
           msg.message?.extendedTextMessage?.contextInfo?.participant || msg.key.participant,
       };
       const pollMessage = {
-        key: options2,
+        key: messageKey,
         message: quotedMessage,
       };
-      let downloadMediaMessageResult = await downloadMediaMessage(pollMessage, "buffer", {});
-      if (!downloadMediaMessageResult) {
+      let mediaBuffer = await downloadMediaMessage(pollMessage, "buffer", {});
+      if (!mediaBuffer) {
         throw new Error("Failed to download media");
       }
       if (videoMessage) {
-        downloadMediaMessageResult = await fileHelper(downloadMediaMessageResult);
+        mediaBuffer = await saveData(mediaBuffer);
       }
       const text = args.join(" ") || config.packname || "❄️ SUBZERO-MD ❄️";
       const text2 = config.author || "ɱɾ ƒɾαɳƙ σƒc";
-      const value = await fn(downloadMediaMessageResult, text, text2);
+      const value = await fn(mediaBuffer, text, text2);
       const options3 = {
         delete: sentMessage.key,
       };

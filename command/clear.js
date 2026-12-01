@@ -6,8 +6,8 @@ module.exports = {
   description: "Clear bot messages from chat",
   usage: ".clear",
   ownerOnly: true,
-  async handler(sock, quoted, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId, channelInfo } = extra;
     try {
       const content = {
         text: "Clearing bot messages...",

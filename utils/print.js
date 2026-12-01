@@ -3,103 +3,103 @@ const chalk = require("chalk").default;
 const awesome_phonenumber = require("awesome-phonenumber").default ?? require("awesome-phonenumber");
 const { parsePhoneNumber } = require("awesome-phonenumber");
 const config = require("../config.js");
-function fn(arg) {
-  if (!arg) {
+function stripJid(senderId) {
+  if (!senderId) {
     return null;
   }
-  const length = arg
+  const cleanJid = senderId
     .replace("@s.whatsapp.net", "")
     .replace("@lid", "")
     .replace("@g.us", "")
     .split(":")[0];
-  if (length.length < 10 && arg.includes("@lid")) {
+  if (cleanJid.length < 10 && senderId.includes("@lid")) {
     return null;
   }
-  return length;
+  return cleanJid;
 }
-async function fn2(split, store, trim) {
+async function resolveSenderName(senderId, sock, pushName) {
   try {
-    if (trim && trim.trim()) {
-      return trim.trim();
+    if (pushName && pushName.trim()) {
+      return pushName.trim();
     }
-    if (store.store?.contacts?.[split]) {
-      const value = store.store.contacts[split];
-      if (value.name || value.notify) {
-        return value.name || value.notify;
+    if (sock.store?.contacts?.[senderId]) {
+      const contact = sock.store.contacts[senderId];
+      if (contact.name || contact.notify) {
+        return contact.name || contact.notify;
       }
     }
-    const length = fn(split);
-    if (length && length.length >= 10) {
-      const valid = awesome_phonenumber("+" + length);
+    const cleanJid = stripJid(senderId);
+    if (cleanJid && cleanJid.length >= 10) {
+      const valid = awesome_phonenumber("+" + cleanJid);
       if (valid.valid) {
         return null;
       }
     }
-    return split.split("@")[0].split(":")[0];
+    return senderId.split("@")[0].split(":")[0];
   } catch (err) {
-    return split.split("@")[0].split(":")[0];
+    return senderId.split("@")[0].split(":")[0];
   }
 }
-async function printMessage(key, sock) {
+async function printMessage(msg, sock) {
   try {
-    if (!key?.key) {
+    if (!msg?.key) {
       return;
     }
-    const key2 = key;
-    const chatId = key2.key.remoteJid;
-    const remoteJid = key2.key.participant || key2.key.remoteJid;
-    const endsWith = chatId.endsWith("@g.us");
-    const fromMe = key2.key.fromMe;
-    let text = "";
-    let text2 = "";
+    const msg = msg;
+    const chatId = msg.key.remoteJid;
+    const remoteJid = msg.key.participant || msg.key.remoteJid;
+    const isGroup = chatId.endsWith("@g.us");
+    const fromMe = msg.key.fromMe;
+    let senderName = "";
+    let senderNumber = "";
     try {
       if (fromMe) {
-        text = sock.user?.name || "Owner";
-        const value = fn(sock.user?.id || sock.user?.jid);
-        if (value) {
-          const parsePhoneNumberResult = parsePhoneNumber("+" + value);
-          text2 = parsePhoneNumberResult.valid
-            ? parsePhoneNumberResult.number?.international || value
-            : value;
+        senderName = sock.user?.name || "Owner";
+        const cleanJid = stripJid(sock.user?.id || sock.user?.jid);
+        if (cleanJid) {
+          const parsePhoneNumberResult = parsePhoneNumber("+" + cleanJid);
+          senderNumber = parsePhoneNumberResult.valid
+            ? parsePhoneNumberResult.number?.international || cleanJid
+            : cleanJid;
         }
       } else {
-        text = await fn2(remoteJid, sock, key2.pushName);
-        const length = fn(remoteJid);
-        if (length && length.length >= 10) {
-          const value = awesome_phonenumber("+" + length);
-          text2 = value.valid ? value.getNumber("international") : length;
+        senderName = await resolveSenderName(remoteJid, sock, msg.pushName);
+        const cleanJid = stripJid(remoteJid);
+        if (cleanJid && cleanJid.length >= 10) {
+          const parsed = awesome_phonenumber("+" + cleanJid);
+          senderNumber = parsed.valid ? parsed.getNumber("international") : cleanJid;
         } else {
-          text2 = remoteJid.split("@")[0].split(":")[0];
+          senderNumber = remoteJid.split("@")[0].split(":")[0];
         }
       }
     } catch (err) {
-      text = key2.pushName || remoteJid.split("@")[0];
-      text2 = remoteJid.split("@")[0].split(":")[0];
+      senderName = msg.pushName || remoteJid.split("@")[0];
+      senderNumber = remoteJid.split("@")[0].split(":")[0];
     }
-    let value = null;
+    let groupName = null;
     try {
-      if (endsWith) {
+      if (isGroup) {
         const catchResult = await sock.groupMetadata(chatId).catch(() => null);
-        value = catchResult?.subject || null;
+        groupName = catchResult?.subject || null;
       }
     } catch (err) {
-      value = null;
+      groupName = null;
     }
-    const replace = Object.keys(key2.message || {})[0];
-    let text3 = "";
+    const messageType = Object.keys(msg.message || {})[0];
+    let preview = "";
     let count = 0;
-    let flag = false;
+    let isIgnored = false;
     if (
-      replace === "senderKeyDistributionMessage" ||
-      replace === "protocolMessage" ||
-      replace === "reactionMessage"
+      messageType === "senderKeyDistributionMessage" ||
+      messageType === "protocolMessage" ||
+      messageType === "reactionMessage"
     ) {
-      flag = true;
+      isIgnored = true;
     }
-    if (flag) {
+    if (isIgnored) {
       return;
     }
-    const options = {
+    const typeLabels = {
       conversation: "TEXT",
       extendedTextMessage: "TEXT",
       imageMessage: "IMAGE",
@@ -110,63 +110,63 @@ async function printMessage(key, sock) {
       contactMessage: "CONTACT",
       locationMessage: "LOCATION",
     };
-    if (key2.message) {
-      if (replace === "conversation") {
-        text3 = key2.message.conversation;
-      } else if (replace === "extendedTextMessage") {
-        text3 = key2.message.extendedTextMessage?.text || "";
-      } else if (replace === "imageMessage") {
-        text3 = key2.message.imageMessage?.caption || "[Image]";
-        count = key2.message.imageMessage?.fileLength || 0;
-      } else if (replace === "videoMessage") {
-        text3 = key2.message.videoMessage?.caption || "[Video]";
-        count = key2.message.videoMessage?.fileLength || 0;
-      } else if (replace === "audioMessage") {
-        const count2 = key2.message.audioMessage?.seconds || 0;
-        text3 =
+    if (msg.message) {
+      if (messageType === "conversation") {
+        preview = msg.message.conversation;
+      } else if (messageType === "extendedTextMessage") {
+        preview = msg.message.extendedTextMessage?.text || "";
+      } else if (messageType === "imageMessage") {
+        preview = msg.message.imageMessage?.caption || "[Image]";
+        count = msg.message.imageMessage?.fileLength || 0;
+      } else if (messageType === "videoMessage") {
+        preview = msg.message.videoMessage?.caption || "[Video]";
+        count = msg.message.videoMessage?.fileLength || 0;
+      } else if (messageType === "audioMessage") {
+        const count2 = msg.message.audioMessage?.seconds || 0;
+        preview =
           "[Audio " +
           Math.floor(count2 / 60) +
           ":" +
           (count2 % 60).toString().padStart(2, "0") +
           "]";
-        count = key2.message.audioMessage?.fileLength || 0;
-      } else if (replace === "documentMessage") {
-        const text4 = key2.message.documentMessage?.fileName || "Document";
-        text3 = "[📄 " + text4 + "]";
-        count = key2.message.documentMessage?.fileLength || 0;
-      } else if (replace === "stickerMessage") {
-        text3 = "[Sticker]";
-        count = key2.message.stickerMessage?.fileLength || 0;
-      } else if (replace === "contactMessage") {
-        text3 = "[👤 " + (key2.message.contactMessage?.displayName || "Contact") + "]";
-      } else if (replace === "locationMessage") {
-        text3 = "[📍 Location]";
+        count = msg.message.audioMessage?.fileLength || 0;
+      } else if (messageType === "documentMessage") {
+        const fileName = msg.message.documentMessage?.fileName || "Document";
+        preview = "[📄 " + fileName + "]";
+        count = msg.message.documentMessage?.fileLength || 0;
+      } else if (messageType === "stickerMessage") {
+        preview = "[Sticker]";
+        count = msg.message.stickerMessage?.fileLength || 0;
+      } else if (messageType === "contactMessage") {
+        preview = "[👤 " + (msg.message.contactMessage?.displayName || "Contact") + "]";
+      } else if (messageType === "locationMessage") {
+        preview = "[📍 Location]";
       } else {
-        text3 = "[" + replace.replace("Message", "") + "]";
+        preview = "[" + messageType.replace("Message", "") + "]";
       }
     }
-    let text4 = "";
+    let sizeLabel = "";
     if (count > 0) {
-      const items = ["B", "KB", "MB", "GB"];
-      const number = Math.floor(Math.log(count) / Math.log(1024));
-      text4 = " (" + (count / Math.pow(1024, number)).toFixed(1) + " " + items[number] + ")";
+      const units = ["B", "KB", "MB", "GB"];
+      const unitIndex = Math.floor(Math.log(count) / Math.log(1024));
+      sizeLabel = " (" + (count / Math.pow(1024, unitIndex)).toFixed(1) + " " + units[unitIndex] + ")";
     }
-    const value2 = key2.messageTimestamp
-      ? new Date((key2.messageTimestamp.low || key2.messageTimestamp) * 1000)
+    const timestamp = msg.messageTimestamp
+      ? new Date((msg.messageTimestamp.low || msg.messageTimestamp) * 1000)
       : new Date();
-    const toLocaleTimeStringResult = value2.toLocaleTimeString("en-US", {
+    const toLocaleTimeStringResult = timestamp.toLocaleTimeString("en-US", {
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",
       hour12: false,
       timeZone: config.timeZone || "Asia/Karachi",
     });
-    const startsWith =
-      text3.startsWith(".") ||
-      text3.startsWith("!") ||
-      text3.startsWith("#") ||
-      text3.startsWith("/");
-    const upper = options[replace] || replace.replace("Message", "").toUpperCase();
+    const isCommand =
+      preview.startsWith(".") ||
+      preview.startsWith("!") ||
+      preview.startsWith("#") ||
+      preview.startsWith("/");
+    const upper = typeLabels[messageType] || messageType.replace("Message", "").toUpperCase();
     console.log(chalk.hex("#00D9FF").bold("╭─────────────────────────────────"));
     console.log(
       chalk.hex("#00D9FF").bold("│") +
@@ -176,25 +176,25 @@ async function printMessage(key, sock) {
         chalk.black(chalk.bgCyan.bold(" " + toLocaleTimeStringResult + " ")) +
         " " +
         chalk.magenta.bold(upper) +
-        chalk.gray.bold(text4),
+        chalk.gray.bold(sizeLabel),
     );
-    const value3 = text && text !== text2 ? text + " (" + text2 + ")" : text2;
+    const senderLabel = senderName && senderName !== senderNumber ? senderName + " (" + senderNumber + ")" : senderNumber;
     console.log(
       chalk.hex("#00D9FF").bold("│") +
         " " +
         (fromMe ? chalk.green.bold("📤 ME") : chalk.yellow.bold("📨 FROM")) +
         " " +
-        chalk.white.bold(value3),
+        chalk.white.bold(senderLabel),
     );
-    if (endsWith && value) {
+    if (isGroup && groupName) {
       console.log(
         chalk.hex("#00D9FF").bold("│") +
           " " +
           chalk.blue.bold("👥 GROUP") +
           " " +
-          chalk.white.bold(value),
+          chalk.white.bold(groupName),
       );
-    } else if (!endsWith) {
+    } else if (!isGroup) {
       console.log(
         chalk.hex("#00D9FF").bold("│") +
           " " +
@@ -203,26 +203,26 @@ async function printMessage(key, sock) {
           chalk.white.bold("Private Chat"),
       );
     }
-    if (text3) {
+    if (preview) {
       const count2 = 100;
-      const value4 = text3.length > count2 ? text3.substring(0, count2) + "..." : text3;
+      const preview = preview.length > count2 ? preview.substring(0, count2) + "..." : preview;
       const includes =
-        text3.includes("SubZero MD") ||
-        text3.includes("Pinging...") ||
-        text3.includes("*🤖") ||
-        (fromMe && text3.includes("*"));
+        preview.includes("SubZero MD") ||
+        preview.includes("Pinging...") ||
+        preview.includes("*🤖") ||
+        (fromMe && preview.includes("*"));
       console.log(
         chalk.hex("#00D9FF").bold("│") +
           " " +
           chalk.hex("#FFD700").bold("💭 MSG") +
           " " +
-          (startsWith
-            ? chalk.greenBright.bold(value4)
+          (isCommand
+            ? chalk.greenBright.bold(preview)
             : includes
-              ? chalk.cyan.bold(value4)
+              ? chalk.cyan.bold(preview)
               : fromMe
-                ? chalk.blueBright.bold(value4)
-                : chalk.white.bold(value4)),
+                ? chalk.blueBright.bold(preview)
+                : chalk.white.bold(preview)),
       );
     }
     console.log(chalk.hex("#00D9FF").bold("╰─────────────────────────────────"));
@@ -230,20 +230,20 @@ async function printMessage(key, sock) {
   } catch (err) {
     console.log(chalk.red.bold("❌ Error logging message:"), err.message);
     console.log(
-      chalk.gray.bold("[" + (key.key?.fromMe ? "ME" : "MSG") + "] " + key.key?.remoteJid),
+      chalk.gray.bold("[" + (msg.key?.fromMe ? "ME" : "MSG") + "] " + msg.key?.remoteJid),
     );
   }
 }
-function printLog(arg, arg2) {
-  const options = {
+function printLog(type, message) {
+  const timeOptions = {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
     hour12: false,
     timeZone: config.timeZone || "Asia/Karachi",
   };
-  const toLocaleTimeStringResult = new Date().toLocaleTimeString("en-US", options);
-  const options2 = {
+  const toLocaleTimeStringResult = new Date().toLocaleTimeString("en-US", timeOptions);
+  const colorMap = {
     info: chalk.blue,
     success: chalk.green,
     warning: chalk.yellow,
@@ -251,8 +251,8 @@ function printLog(arg, arg2) {
     connection: chalk.cyan,
     store: chalk.magenta,
   };
-  const options22 = options2;
-  const options3 = {
+  const colors = colorMap;
+  const emojiMap = {
     info: "💡",
     success: "✅",
     warning: "⚠️",
@@ -260,10 +260,10 @@ function printLog(arg, arg2) {
     connection: "🔌",
     store: "🗄️",
   };
-  const white = options22[arg] || chalk.white;
-  const text = options3[arg] || "•";
+  const white = colors[type] || chalk.white;
+  const line = emojiMap[type] || "•";
   console.log(
-    chalk.gray.bold("[" + toLocaleTimeStringResult + "]") + " " + white(text) + " " + white(arg2),
+    chalk.gray.bold("[" + toLocaleTimeStringResult + "]") + " " + white(line) + " " + white(message),
   );
 }
 module.exports.printMessage = printMessage;

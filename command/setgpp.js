@@ -28,9 +28,9 @@ module.exports = {
       return;
     }
     try {
-      const joinedPath = path.join(process.cwd(), "tmp");
-      if (!fs.existsSync(joinedPath)) {
-        fs.mkdirSync(joinedPath, {
+      const dirPath = path.join(process.cwd(), "tmp");
+      if (!fs.existsSync(dirPath)) {
+        fs.mkdirSync(dirPath, {
           recursive: true,
         });
       }
@@ -39,7 +39,7 @@ module.exports = {
       for await (const value of stream) {
         fromResult = Buffer.concat([fromResult, value]);
       }
-      const joinedPath2 = path.join(joinedPath, "gpp_" + Date.now() + ".jpg");
+      const joinedPath2 = path.join(dirPath, "gpp_" + Date.now() + ".jpg");
       fs.writeFileSync(joinedPath2, fromResult);
       const options = {
         url: joinedPath2,

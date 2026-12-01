@@ -6,12 +6,12 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
 const dataFileResult = dataFile("sticker_commands.json");
-async function fileHelper() {
-  if (flag) {
-    const getSetting = await lightweightStore.getSetting("global", "stickerCommands");
-    return getSetting || {};
+async function loadData() {
+  if (useDatabase) {
+    const setting = await lightweightStore.getSetting("global", "stickerCommands");
+    return setting || {};
   } else {
     try {
       if (!fs.existsSync(dataFileResult)) {
@@ -29,9 +29,9 @@ module.exports = {
   category: "owner",
   description: "List all sticker commands",
   usage: ".listcmd",
-  async handler(sock, quoted, args, arg) {
-    const { chatId } = arg;
-    const value = await fileHelper();
+  async handler(sock, quoted, args, extra) {
+    const { chatId } = extra;
+    const value = await loadData();
     const entries = Object.entries(value);
     if (entries.length === 0) {
       const sendOptions = {

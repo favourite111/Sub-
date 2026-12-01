@@ -7,7 +7,7 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
 const dataFileResult = dataFile("userGroupData.json");
 const options = {
   messages: new Map(),
@@ -37,12 +37,12 @@ const items = [
     parse: (result) => result?.result,
   },
 ];
-async function fileHelper() {
+async function loadData() {
   try {
-    if (flag) {
-      const getSetting = await lightweightStore.getSetting("global", "userGroupData");
+    if (useDatabase) {
+      const setting = await lightweightStore.getSetting("global", "userGroupData");
       return (
-        getSetting || {
+        setting || {
           groups: [],
           chatbot: {},
         }
@@ -58,10 +58,10 @@ async function fileHelper() {
     };
   }
 }
-async function fileHelper2(arg) {
+async function ensureDataFile(data) {
   try {
-    if (flag) {
-      await lightweightStore.saveSetting("global", "userGroupData", arg);
+    if (useDatabase) {
+      await lightweightStore.saveSetting("global", "userGroupData", data);
     } else {
       const dirnameResult = path.dirname(dataFileResult);
       if (!fs.existsSync(dirnameResult)) {
@@ -69,7 +69,7 @@ async function fileHelper2(arg) {
           recursive: true,
         });
       }
-      fs.writeFileSync(dataFileResult, JSON.stringify(arg, null, 2));
+      fs.writeFileSync(dataFileResult, JSON.stringify(data, null, 2));
     }
   } catch (err) {
     console.error("Error saving user group data:", err.message);
@@ -87,25 +87,25 @@ async function timeHelper(sock, arg) {
     console.error("Typing indicator error:", err);
   }
 }
-function fn(arg) {
+function fn(text) {
   const options2 = {};
-  if (arg.toLowerCase().includes("my name is")) {
-    options2.name = arg.split("my name is")[1].trim().split(" ")[0];
+  if (text.toLowerCase().includes("my name is")) {
+    options2.name = text.split("my name is")[1].trim().split(" ")[0];
   }
-  if (arg.toLowerCase().includes("i am") && arg.toLowerCase().includes("years old")) {
-    options2.age = arg.match(/\d+/)?.[0];
+  if (text.toLowerCase().includes("i am") && text.toLowerCase().includes("years old")) {
+    options2.age = text.match(/\d+/)?.[0];
   }
-  if (arg.toLowerCase().includes("i live in") || arg.toLowerCase().includes("i am from")) {
-    options2.location = arg
+  if (text.toLowerCase().includes("i live in") || text.toLowerCase().includes("i am from")) {
+    options2.location = text
       .split(/(?:i live in|i am from)/i)[1]
       .trim()
       .split(/[.,!?]/)[0];
   }
   return options2;
 }
-async function handleChatbotResponse(sock, arg, message, includes, arg2) {
-  const chatbot = await fileHelper();
-  if (!chatbot.chatbot[arg]) {
+async function handleChatbotResponse(sock, chatId, message, includes, arg2) {
+  const chatbot = await loadData();
+  if (!chatbot.chatbot[chatId]) {
     return;
   }
   try {
@@ -125,17 +125,17 @@ async function handleChatbotResponse(sock, arg, message, includes, arg2) {
     if (message.message?.extendedTextMessage) {
       const items3 = message.message.extendedTextMessage.contextInfo?.mentionedJid || [];
       const participant = message.message.extendedTextMessage.contextInfo?.participant;
-      flag2 = items3.some((item) => {
-        const value2 = item.split("@")[0].split(":")[0];
+      flag2 = items3.some((senderId) => {
+        const number = senderId.split("@")[0].split(":")[0];
         return items2.some((item2) => {
           const value3 = item2.split("@")[0].split(":")[0];
-          return value2 === value3;
+          return number === value3;
         });
       });
       if (participant) {
         const replaced = participant.replace(/[:@].*$/, "");
-        flag3 = items2.some((item) => {
-          const replaced2 = item.replace(/[:@].*$/, "");
+        flag3 = items2.some((senderId) => {
+          const replaced2 = senderId.replace(/[:@].*$/, "");
           return replaced2 === replaced;
         });
       }
@@ -166,7 +166,7 @@ async function handleChatbotResponse(sock, arg, message, includes, arg2) {
       cached.shift();
     }
     options.messages.set(arg2, cached);
-    await timeHelper(sock, arg);
+    await timeHelper(sock, chatId);
     const value3 = await timeHelper2(includes2, {
       messages: options.messages.get(arg2),
       userInfo: options.userInfo.get(arg2),
@@ -176,7 +176,7 @@ async function handleChatbotResponse(sock, arg, message, includes, arg2) {
         text: "Hmm, let me think about that... 🤔\nI'm having trouble processing your request right now.",
         quoted: message,
       };
-      await sock.sendMessage(arg, sendOptions);
+      await sock.sendMessage(chatId, sendOptions);
       return;
     }
     await new Promise((resolve) => setTimeout(resolve, mathHelper()));
@@ -186,7 +186,7 @@ async function handleChatbotResponse(sock, arg, message, includes, arg2) {
     const sendOptions = {
       quoted: message,
     };
-    await sock.sendMessage(arg, content, sendOptions);
+    await sock.sendMessage(chatId, content, sendOptions);
   } catch (err) {
     console.error("Error in chatbot response:", err.message);
     if (err.message && err.message.includes("No sessions")) {
@@ -198,7 +198,7 @@ async function handleChatbotResponse(sock, arg, message, includes, arg2) {
         text: "Oops! 😅 I got a bit confused there. Could you try asking that again?",
         quoted: message,
       };
-      await sock.sendMessage(arg, sendOptions);
+      await sock.sendMessage(chatId, sendOptions);
     } catch (err2) {
       console.error("Failed to send chatbot error message:", err2.message);
     }
@@ -281,13 +281,13 @@ module.exports = {
       return sock.sendMessage(chatId, {
         text:
           "*🤖 CHATBOT SETUP*\n\n" +
-          ("*Storage:* " + (flag ? "Database" : "File System") + "\n") +
+          ("*Storage:* " + (useDatabase ? "Database" : "File System") + "\n") +
           ("*APIs:* " + items.length + " endpoints with fallback\n\n") +
           "*Commands:*\n• `.chatbot on` - Enable chatbot\n• `.chatbot off` - Disable chatbot\n\n*How it works:*\nWhen enabled, bot responds when mentioned or replied to.\n\n*Features:*\n• Natural English conversations\n• Remembers context\n• Personality-based replies\n• Auto fallback if API fails",
         quoted: msg,
       });
     }
-    const chatbot = await fileHelper();
+    const chatbot = await loadData();
     if (lower === "on") {
       await timeHelper(sock, chatId);
       if (chatbot.chatbot[chatId]) {
@@ -298,7 +298,7 @@ module.exports = {
         return sock.sendMessage(chatId, sendOptions);
       }
       chatbot.chatbot[chatId] = true;
-      await fileHelper2(chatbot);
+      await ensureDataFile(chatbot);
       const sendOptions = {
         text: "✅ *Chatbot enabled!*\n\nMention me or reply to my messages to chat.",
         quoted: msg,
@@ -315,7 +315,7 @@ module.exports = {
         return sock.sendMessage(chatId, sendOptions);
       }
       delete chatbot.chatbot[chatId];
-      await fileHelper2(chatbot);
+      await ensureDataFile(chatbot);
       const sendOptions = {
         text: "❌ *Chatbot disabled!*\n\nI will no longer respond to mentions.",
         quoted: msg,
@@ -330,7 +330,7 @@ module.exports = {
     return sock.sendMessage(chatId, sendOptions);
   },
   handleChatbotResponse,
-  loadUserGroupData: fileHelper,
-  saveUserGroupData: fileHelper2,
+  loadUserGroupData: loadData,
+  saveUserGroupData: ensureDataFile,
 };
 module.exports.handleChatbotResponse = handleChatbotResponse;

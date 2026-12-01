@@ -2,20 +2,20 @@
 const config = require("../config.js");
 const footer = config.footer;
 const text = "https://i.postimg.cc/XNTmcqZ3/subzero-menu.png";
-function fn(split) {
-  if (!split) {
+function fn(senderId) {
+  if (!senderId) {
     return null;
   }
-  const value = split.split(":")[0];
+  const value = senderId.split(":")[0];
   if (value.endsWith("@s.whatsapp.net")) {
     return value;
   }
   if (value.endsWith("@lid")) {
     return null;
   }
-  const value2 = value.split("@")[0];
-  if (/^\d+$/.test(value2)) {
-    return value2 + "@s.whatsapp.net";
+  const number = value.split("@")[0];
+  if (/^\d+$/.test(number)) {
+    return number + "@s.whatsapp.net";
   }
   return null;
 }
@@ -132,10 +132,10 @@ module.exports = {
         return sock.sendMessage(chatId, content3, sendOptions);
       }
       await sock.updateBlockStatus(split, "block");
-      const value3 = split.split("@")[0];
+      const number = split.split("@")[0];
       const value4 =
         "╭━━━〔 *🚫 USER BLOCKED* 〕━━━┈\n┃\n┃ ✅ *User blocked successfully!*\n┃\n┣━━━〔 *📋 DETAILS* 〕━━━┈\n┃\n┃ • 👤 *User:* @" +
-        value3 +
+        number +
         "\n┃ • 📍 *Chat:* " +
         (endsWith ? "Group" : "Private") +
         "\n┃ • 🕒 *Time:* " +
@@ -144,7 +144,7 @@ module.exports = {
         footer;
       const options2 = {
         title: "🚫 BLOCK USER",
-        body: "User: @" + value3,
+        body: "User: @" + number,
         thumbnailUrl: text,
         mediaType: 1,
         sourceUrl: config.repoLink || "https://github.com/mrfr8nk/SUBZERO-MD",

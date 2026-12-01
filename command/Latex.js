@@ -14,7 +14,7 @@ const createResult = axios.create({
 });
 const text2 = "https://samleuma-texcomp.hf.space/compile";
 const count = 104857600;
-const map = new Map();
+const cache = new Map();
 async function fn(arg) {
   try {
     console.log("Starting LaTeX compilation...");
@@ -140,7 +140,7 @@ module.exports = {
         throw new Error("Compilation failed - empty PDF generated");
       }
       const value2 = mathHelper(length.length);
-      const value3 = new Date().toLocaleString();
+      const date = new Date().toLocaleString();
       const sliceResult = new Date().toISOString().slice(0, 10);
       const options2 = {
         delete: sentMessage.key,
@@ -157,7 +157,7 @@ module.exports = {
           " chars\n┃ 📦 *File size:* " +
           value2 +
           "\n┃ 📅 *Generated:* " +
-          value3 +
+          date +
           "\n┃\n┣━━━〔 *✨ DETAILS* 〕━━━┈\n┃\n┃ • Document compiled successfully\n┃ • Ready to view or share\n┃ • Professional LaTeX formatting\n┃\n╰━━━━━━━━━━━━━━━━━━━━━━━━━━━┈\n> " +
           footer,
         contextInfo: {},
@@ -253,9 +253,9 @@ const texhelp = {
 };
 setInterval(() => {
   const now = Date.now();
-  for (const [item, item2] of map.entries()) {
+  for (const [item, item2] of cache.entries()) {
     if (now - item2.timestamp > 600000) {
-      map.delete(item);
+      cache.delete(item);
     }
   }
 }, 600000);

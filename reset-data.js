@@ -1,7 +1,7 @@
 // Powered by Mr Frank
 const fs = require("fs");
 const path = require("path");
-const joinedPath = path.join(process.cwd(), "data");
+const dirPath = path.join(process.cwd(), "data");
 const options = {
   "autoStatus.json": {
     enabled: false,
@@ -68,13 +68,13 @@ const options = {
   },
   "baileys_store.json": {},
 };
-if (!fs.existsSync(joinedPath)) {
-  fs.mkdirSync(joinedPath, {
+if (!fs.existsSync(dirPath)) {
+  fs.mkdirSync(dirPath, {
     recursive: true,
   });
 }
 for (const [item, item2] of Object.entries(options)) {
-  const joinedPath2 = path.join(joinedPath, item);
+  const joinedPath2 = path.join(dirPath, item);
   fs.writeFileSync(joinedPath2, JSON.stringify(item2, null, 2));
   console.log("✅ Reset: " + item);
 }

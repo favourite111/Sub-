@@ -37,14 +37,14 @@ const getBuffer = async (arg, arg2 = {}) => {
 };
 const getImg = async (arg, arg2 = {}) => {
   try {
-    const options2 = {
+    const requestOptions = {
       method: "get",
       url: arg,
       headers: options,
       ...arg2,
     };
-    options2.responseType = "arraybuffer";
-    const axiosResult = await axios(options2);
+    requestOptions.responseType = "arraybuffer";
+    const axiosResult = await axios(requestOptions);
     return axiosResult.data;
   } catch (err) {
     return err;
@@ -148,7 +148,7 @@ const options2 = {
   render: (arg, arg2) => arg + " " + arg2 + "B",
 };
 const formatp = sizeFormatter(options2);
-const json = (arg) => JSON.stringify(arg, null, 2);
+const json = (data) => JSON.stringify(data, null, 2);
 const logic = (arg, length, length2) => {
   if (length.length !== length2.length) {
     throw new Error("Input and Output must have same length");

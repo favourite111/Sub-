@@ -5,13 +5,13 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL || !!process.env.DATABASE_URL;
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL || !!process.env.DATABASE_URL;
 const text = "./data/banned.json";
 async function isBanned(search) {
   try {
-    if (flag) {
-      const getSetting = await lightweightStore.getSetting("global", "banned");
-      return (getSetting || []).includes(search);
+    if (useDatabase) {
+      const setting = await lightweightStore.getSetting("global", "banned");
+      return (setting || []).includes(search);
     } else {
       if (!fs.existsSync(text)) {
         return false;

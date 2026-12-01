@@ -5,7 +5,7 @@ const crypto = require("crypto");
 const node_webpmux = require("node-webpmux");
 const config = require("../config.js");
 const dirnameResult = path.dirname(__filename);
-const joinedPath = path.join(process.cwd(), "temp");
+const dirPath = path.join(process.cwd(), "temp");
 async function sticker(arg, arg2, arg3, arg4) {
   try {
     const response = await fetch(arg2);
@@ -64,9 +64,9 @@ async function sticker6(arg, arg2) {
 }
 async function addExif(arg, arg2, arg3, arg4 = [""], arg5 = {}) {
   const value = new node_webpmux.Image();
-  const text = crypto.randomBytes(32).toString("hex");
+  const randomBytes = crypto.randomBytes(32).toString("hex");
   const options = {
-    "sticker-pack-id": text,
+    "sticker-pack-id": randomBytes,
     "sticker-pack-name": arg2,
     "sticker-pack-publisher": arg3,
     emojis: arg4,

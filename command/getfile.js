@@ -24,9 +24,9 @@ module.exports = {
           sendOptions,
         );
       }
-      let joinedPath = path.join(process.cwd(), trimmed);
+      let dirPath = path.join(process.cwd(), trimmed);
       try {
-        await promises.access(joinedPath);
+        await promises.access(dirPath);
       } catch {
         const content = {
           text:
@@ -39,7 +39,7 @@ module.exports = {
         };
         return await sock.sendMessage(chatId, content, sendOptions);
       }
-      const fileContents = await promises.readFile(joinedPath, "utf8");
+      const fileContents = await promises.readFile(dirPath, "utf8");
       if (!fileContents || fileContents.length === 0) {
         const content = {
           text: '⚠️ *File is empty*\n\nThe file "' + trimmed + '" has no content.',
@@ -66,7 +66,7 @@ module.exports = {
           sendOptions,
         );
       }
-      const statResult = await promises.stat(joinedPath);
+      const statResult = await promises.stat(dirPath);
       const formatted = (statResult.size / 1024).toFixed(2);
       const value = statResult.mtime.toLocaleString();
       const value2 =

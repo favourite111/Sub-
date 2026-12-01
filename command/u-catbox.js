@@ -67,13 +67,13 @@ module.exports = {
       } else if (quotedMessage[replace].fileName) {
         text = quotedMessage[replace].fileName.split(".").pop() || "bin";
       }
-      const joinedPath = path.join("./temp");
-      if (!fs.existsSync(joinedPath)) {
-        fs.mkdirSync(joinedPath, {
+      const dirPath = path.join("./temp");
+      if (!fs.existsSync(dirPath)) {
+        fs.mkdirSync(dirPath, {
           recursive: true,
         });
       }
-      const joinedPath2 = path.join(joinedPath, "catbox_" + Date.now() + "." + text);
+      const joinedPath2 = path.join(dirPath, "catbox_" + Date.now() + "." + text);
       fs.writeFileSync(joinedPath2, fromResult);
       const uploadToCatboxResult = await uploadToCatbox(joinedPath2);
       const content = {

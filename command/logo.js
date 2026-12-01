@@ -2,7 +2,7 @@
 const config = require("../config.js");
 const axios = require("axios");
 const text = "https://apis.prexzyvilla.site";
-async function sendHelper(sock, arg, quoted, arg2, caption, arg3) {
+async function sendHelper(sock, chatId, quoted, arg2, caption, arg3) {
   try {
     const value = text + "/" + arg2 + "?text=" + encodeURIComponent(arg3);
     const cached = await axios.get(value, {
@@ -17,13 +17,13 @@ async function sendHelper(sock, arg, quoted, arg2, caption, arg3) {
     const sendOptions = {
       quoted,
     };
-    await sock.sendMessage(arg, options, sendOptions);
+    await sock.sendMessage(chatId, options, sendOptions);
   } catch (err) {
     const sendOptions = {
       quoted,
     };
     await sock.sendMessage(
-      arg,
+      chatId,
       {
         text: "⚠️ *Error generating image. The API may be temporarily unavailable.*",
       },
@@ -288,7 +288,7 @@ const items = [
     label: "Luxury Gold Text",
   }),
 ];
-const options = {
+const sentMessage = {
   command: "logomenu",
   aliases: ["logolist", "logos"],
   category: "logo",
@@ -379,4 +379,4 @@ const options = {
     await sock.sendMessage(chatId, options2);
   },
 };
-module.exports = [...items, options];
+module.exports = [...items, sentMessage];

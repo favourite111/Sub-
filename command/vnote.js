@@ -26,14 +26,14 @@ module.exports = {
         sendOptions,
       );
     }
-    const joinedPath = path.join(process.cwd(), "tmp");
-    if (!fs.existsSync(joinedPath)) {
-      fs.mkdirSync(joinedPath, {
+    const dirPath = path.join(process.cwd(), "tmp");
+    if (!fs.existsSync(dirPath)) {
+      fs.mkdirSync(dirPath, {
         recursive: true,
       });
     }
-    const joinedPath2 = path.join(joinedPath, "vnote_in_" + Date.now());
-    const joinedPath3 = path.join(joinedPath, "vnote_out_" + Date.now() + ".ogg");
+    const joinedPath2 = path.join(dirPath, "vnote_in_" + Date.now());
+    const joinedPath3 = path.join(dirPath, "vnote_out_" + Date.now() + ".ogg");
     try {
       const stream = await downloadContentFromMessage(quotedMessage.audioMessage, "audio");
       let fromResult = Buffer.from([]);

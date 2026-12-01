@@ -7,12 +7,12 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
 const dataFileResult = dataFile("sticker_commands.json");
-async function fileHelper() {
-  if (flag) {
-    const getSetting = await lightweightStore.getSetting("global", "stickerCommands");
-    return getSetting || {};
+async function loadData() {
+  if (useDatabase) {
+    const setting = await lightweightStore.getSetting("global", "stickerCommands");
+    return setting || {};
   } else {
     try {
       if (!fs.existsSync(dataFileResult)) {
@@ -24,9 +24,9 @@ async function fileHelper() {
     }
   }
 }
-async function fileHelper2(arg) {
-  if (flag) {
-    await lightweightStore.saveSetting("global", "stickerCommands", arg);
+async function ensureDataFile(data) {
+  if (useDatabase) {
+    await lightweightStore.saveSetting("global", "stickerCommands", data);
   } else {
     const dirnameResult = path.dirname(dataFileResult);
     if (!fs.existsSync(dirnameResult)) {
@@ -34,7 +34,7 @@ async function fileHelper2(arg) {
         recursive: true,
       });
     }
-    fs.writeFileSync(dataFileResult, JSON.stringify(arg, null, 2));
+    fs.writeFileSync(dataFileResult, JSON.stringify(data, null, 2));
   }
 }
 module.exports = {
@@ -44,8 +44,8 @@ module.exports = {
   description: "Delete a sticker command",
   usage: ".delcmd <text>",
   ownerOnly: true,
-  async handler(sock, message, args, arg) {
-    const { chatId } = arg;
+  async handler(sock, message, args, extra) {
+    const { chatId } = extra;
     let joined = args.join(" ");
     if (message.message?.extendedTextMessage?.contextInfo?.quotedMessage?.stickerMessage) {
       const fileSha256 =
@@ -66,7 +66,7 @@ module.exports = {
         sendOptions,
       );
     }
-    const value = await fileHelper();
+    const value = await loadData();
     if (!value[joined]) {
       const found = Object.entries(value).find(([, value]) => value.text === joined);
       if (found) {
@@ -98,7 +98,7 @@ module.exports = {
       );
     }
     delete value[joined];
-    await fileHelper2(value);
+    await ensureDataFile(value);
     const sendOptions = {
       quoted: message,
     };

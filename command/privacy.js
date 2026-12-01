@@ -9,9 +9,9 @@ module.exports = {
   async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
     const options = extra.channelInfo || {};
-    const value = args[0]?.toLowerCase();
+    const option = args[0]?.toLowerCase();
     const replace = args[1]?.toLowerCase();
-    if (!value) {
+    if (!option) {
       const sendOptions = {
         quoted: msg,
       };
@@ -24,7 +24,7 @@ module.exports = {
         sendOptions,
       );
     }
-    if (value === "status") {
+    if (option === "status") {
       try {
         const fetchPrivacySettingsResult = await sock.fetchPrivacySettings(true);
         const callback = (arg) => (arg ? "`" + arg + "`" : "`unknown`");
@@ -60,7 +60,7 @@ module.exports = {
         return await sock.sendMessage(chatId, content, sendOptions);
       }
     }
-    if (value === "blocklist") {
+    if (option === "blocklist") {
       try {
         const fetchBlocklistResult = await sock.fetchBlocklist();
         if (!fetchBlocklistResult || fetchBlocklistResult.length === 0) {
@@ -74,7 +74,7 @@ module.exports = {
           return await sock.sendMessage(chatId, content, sendOptions);
         }
         const joined = fetchBlocklistResult
-          .map((item, item2) => item2 + 1 + ". +" + item.split("@")[0])
+          .map((senderId, item2) => item2 + 1 + ". +" + senderId.split("@")[0])
           .join("\n");
         const sendOptions = {
           quoted: msg,
@@ -102,17 +102,17 @@ module.exports = {
         return await sock.sendMessage(chatId, content, sendOptions);
       }
     }
-    if (value === "block" || value === "unblock") {
+    if (option === "block" || option === "unblock") {
       let split = null;
       const participant = msg.message?.extendedTextMessage?.contextInfo?.participant;
       if (participant) {
-        const value2 = participant.split("@")[0].split(":")[0];
-        split = value2 + "@s.whatsapp.net";
+        const number = participant.split("@")[0].split(":")[0];
+        split = number + "@s.whatsapp.net";
       }
       if (!split && replace) {
-        const replaced = replace.replace(/[^0-9]/g, "");
-        if (replaced.length >= 7) {
-          split = replaced + "@s.whatsapp.net";
+        const cleanNumber = replace.replace(/[^0-9]/g, "");
+        if (cleanNumber.length >= 7) {
+          split = cleanNumber + "@s.whatsapp.net";
         }
       }
       if (!split && !chatId.endsWith("@g.us")) {
@@ -129,9 +129,9 @@ module.exports = {
         return await sock.sendMessage(chatId, content, sendOptions);
       }
       try {
-        await sock.updateBlockStatus(split, value);
-        const value2 = value === "block" ? "🚫" : "✅";
-        const value3 = value === "block" ? "Blocked" : "Unblocked";
+        await sock.updateBlockStatus(split, option);
+        const value2 = option === "block" ? "🚫" : "✅";
+        const value3 = option === "block" ? "Blocked" : "Unblocked";
         const sendOptions = {
           quoted: msg,
         };
@@ -145,7 +145,7 @@ module.exports = {
         );
       } catch (err) {
         const content = {
-          text: "❌ Failed to " + value + ": " + err.message,
+          text: "❌ Failed to " + option + ": " + err.message,
           ...options,
         };
         const sendOptions = {
@@ -154,7 +154,7 @@ module.exports = {
         return await sock.sendMessage(chatId, content, sendOptions);
       }
     }
-    if (value === "timer") {
+    if (option === "timer") {
       const options2 = {
         off: 0,
         0: 0,
@@ -230,10 +230,10 @@ module.exports = {
         label: "Groups Add",
       },
     };
-    const value2 = options2[value];
+    const value2 = options2[option];
     if (!value2) {
       const content = {
-        text: "❌ Unknown option: *" + value + "*\n\nUse `.privacy` to see all commands.",
+        text: "❌ Unknown option: *" + option + "*\n\nUse `.privacy` to see all commands.",
         ...options,
       };
       const sendOptions = {
@@ -250,7 +250,7 @@ module.exports = {
         {
           text:
             "❌ Invalid value for *" +
-            value +
+            option +
             "*\n\nAllowed: " +
             value2.allowed
               .filter((item) => item !== "contact_blacklist")

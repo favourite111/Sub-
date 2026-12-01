@@ -468,8 +468,8 @@ module.exports = {
   category: "utility",
   description: "Convert between 100+ units — length, weight, speed, data, temperature and more",
   usage: ".units <value> <from> to <to>\nExample: .units 100 km to miles",
-  async handler(sock, quoted, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId, channelInfo } = extra;
     const lower = args.join(" ").trim().toLowerCase();
     if (!lower) {
       const sendOptions = {

@@ -39,11 +39,11 @@ module.exports = {
       for await (const value of stream) {
         fromResult = Buffer.concat([fromResult, value]);
       }
-      const joinedPath = path.join(process.cwd(), "qr_" + Date.now() + ".png");
-      fs.writeFileSync(joinedPath, fromResult);
+      const dirPath = path.join(process.cwd(), "qr_" + Date.now() + ".png");
+      fs.writeFileSync(dirPath, fromResult);
       const form_data2 = new form_data();
       form_data2.append("apikey", "guru");
-      form_data2.append("image", fs.createReadStream(joinedPath));
+      form_data2.append("image", fs.createReadStream(dirPath));
       const response = await axios.post(
         "https://discardapi.dpdns.org/api/tools/readqr",
         form_data2,
@@ -52,7 +52,7 @@ module.exports = {
           timeout: 60000,
         },
       );
-      fs.unlinkSync(joinedPath);
+      fs.unlinkSync(dirPath);
       if (!response?.data?.status) {
         throw new Error("Decode failed");
       }

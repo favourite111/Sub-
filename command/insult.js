@@ -39,13 +39,13 @@ module.exports = {
   async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
     try {
-      let split;
+      let targetJid;
       if (msg.message?.extendedTextMessage?.contextInfo?.mentionedJid?.length > 0) {
-        split = msg.message.extendedTextMessage.contextInfo.mentionedJid[0];
+        targetJid = msg.message.extendedTextMessage.contextInfo.mentionedJid[0];
       } else if (msg.message?.extendedTextMessage?.contextInfo?.participant) {
-        split = msg.message.extendedTextMessage.contextInfo.participant;
+        targetJid = msg.message.extendedTextMessage.contextInfo.participant;
       }
-      if (!split) {
+      if (!targetJid) {
         const sendOptions = {
           text: "❌ Please mention someone or reply to their message to insult them!",
           quoted: msg,
@@ -53,11 +53,11 @@ module.exports = {
         await sock.sendMessage(chatId, sendOptions);
         return;
       }
-      const value = items[Math.floor(Math.random() * items.length)];
+      const picked = items[Math.floor(Math.random() * items.length)];
       await new Promise((resolve) => setTimeout(resolve, 1000));
       await sock.sendMessage(chatId, {
-        text: "Hey @" + split.split("@")[0] + ", " + value,
-        mentions: [split],
+        text: "Hey @" + targetJid.split("@")[0] + ", " + picked,
+        mentions: [targetJid],
         quoted: msg,
       });
     } catch (err) {

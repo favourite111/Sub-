@@ -46,8 +46,8 @@ module.exports = {
   category: "utility",
   description: "Advanced calculator",
   usage: ".calc <expression>",
-  async handler(sock, quoted, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId, channelInfo } = extra;
     const trimmed = args.join(" ").trim();
     if (!trimmed) {
       const sendOptions = {

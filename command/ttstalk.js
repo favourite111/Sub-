@@ -6,9 +6,9 @@ module.exports = {
   category: "stalk",
   description: "Lookup TikTok user profile",
   usage: ".ttstalk <username>",
-  async handler(sock, msg, length, extra) {
+  async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
-    if (!length.length) {
+    if (!args.length) {
       const sendOptions = {
         quoted: msg,
       };
@@ -20,12 +20,12 @@ module.exports = {
         sendOptions,
       );
     }
-    const value = length[0];
+    const option = args[0];
     try {
       const { data } = await axios.get("https://discardapi.dpdns.org/api/stalk/tiktok", {
         params: {
           apikey: "guru",
-          username: value,
+          username: option,
         },
       });
       if (!data?.result?.user) {

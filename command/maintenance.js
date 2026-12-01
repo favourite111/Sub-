@@ -10,8 +10,8 @@ module.exports = {
   ownerOnly: true,
   async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
-    const number = args[0]?.toLowerCase();
-    if (number === "stop" || number === "off") {
+    const option = args[0]?.toLowerCase();
+    if (option === "stop" || option === "off") {
       if (value) {
         clearTimeout(value);
         value = null;
@@ -33,7 +33,7 @@ module.exports = {
         sendOptions,
       );
     }
-    const number2 = parseInt(number, 10);
+    const number2 = parseInt(option, 10);
     if (isNaN(number2) || number2 <= 0) {
       const sendOptions = {
         quoted: msg,

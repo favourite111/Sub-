@@ -14,38 +14,38 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
-async function fileHelper(arg, arg2) {
-  if (flag) {
-    await lightweightStore.saveSetting("clones", arg, arg2);
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
+async function ensureSessionDir(data, arg2) {
+  if (useDatabase) {
+    await lightweightStore.saveSetting("clones", data, arg2);
   } else {
-    const joinedPath = path.join(process.cwd(), "session", "clones", arg);
-    if (!fs.existsSync(joinedPath)) {
-      fs.mkdirSync(joinedPath, {
+    const dirPath = path.join(process.cwd(), "session", "clones", data);
+    if (!fs.existsSync(dirPath)) {
+      fs.mkdirSync(dirPath, {
         recursive: true,
       });
     }
-    fs.writeFileSync(path.join(joinedPath, "session.json"), JSON.stringify(arg2));
+    fs.writeFileSync(path.join(dirPath, "session.json"), JSON.stringify(arg2));
   }
 }
-async function fileHelper2(arg) {
-  if (flag) {
+async function loadData(arg) {
+  if (useDatabase) {
     return await lightweightStore.getSetting("clones", arg);
   } else {
-    const joinedPath = path.join(process.cwd(), "session", "clones", arg, "session.json");
-    if (fs.existsSync(joinedPath)) {
-      return JSON.parse(fs.readFileSync(joinedPath, "utf-8"));
+    const filePath = path.join(process.cwd(), "session", "clones", arg, "session.json");
+    if (fs.existsSync(filePath)) {
+      return JSON.parse(fs.readFileSync(filePath, "utf-8"));
     }
     return null;
   }
 }
-async function fileHelper3(arg) {
-  if (flag) {
-    await lightweightStore.saveSetting("clones", arg, null);
+async function fileHelper3(data) {
+  if (useDatabase) {
+    await lightweightStore.saveSetting("clones", data, null);
   } else {
-    const joinedPath = path.join(process.cwd(), "session", "clones", arg);
-    if (fs.existsSync(joinedPath)) {
-      fs.rmSync(joinedPath, {
+    const dirPath = path.join(process.cwd(), "session", "clones", data);
+    if (fs.existsSync(dirPath)) {
+      fs.rmSync(dirPath, {
         recursive: true,
         force: true,
       });
@@ -53,15 +53,15 @@ async function fileHelper3(arg) {
   }
 }
 async function fileHelper4() {
-  if (flag) {
-    const options = (await lightweightStore.getSetting("clones", "all")) || {};
-    return Object.keys(options);
+  if (useDatabase) {
+    const setting = (await lightweightStore.getSetting("clones", "all")) || {};
+    return Object.keys(setting);
   } else {
-    const joinedPath = path.join(process.cwd(), "session", "clones");
-    if (!fs.existsSync(joinedPath)) {
+    const dirPath = path.join(process.cwd(), "session", "clones");
+    if (!fs.existsSync(dirPath)) {
       return [];
     }
-    return fs.readdirSync(joinedPath);
+    return fs.readdirSync(dirPath);
   }
 }
 module.exports = {
@@ -71,9 +71,9 @@ module.exports = {
   description: "Start a sub-bot clone via pairing code",
   usage: ".rentbot 263xxxxxxx",
   ownerOnly: true,
-  async handler(sock, quoted, arg, arg2) {
-    const { chatId } = arg2;
-    if (!arg[0]) {
+  async handler(sock, quoted, args, extra) {
+    const { chatId } = extra;
+    if (!args[0]) {
       const sendOptions = {
         quoted,
       };
@@ -85,16 +85,16 @@ module.exports = {
         sendOptions,
       );
     }
-    const replaced = arg[0].replace(/[^0-9]/g, "");
-    const text = crypto.randomBytes(4).toString("hex");
-    const joinedPath = path.join(process.cwd(), "session", "clones", text);
-    if (!flag && !fs.existsSync(joinedPath)) {
-      fs.mkdirSync(joinedPath, {
+    const cleanNumber = args[0].replace(/[^0-9]/g, "");
+    const randomBytes = crypto.randomBytes(4).toString("hex");
+    const dirPath = path.join(process.cwd(), "session", "clones", randomBytes);
+    if (!useDatabase && !fs.existsSync(dirPath)) {
+      fs.mkdirSync(dirPath, {
         recursive: true,
       });
     }
     async function sendHelper() {
-      const { state, saveCreds } = await useMultiFileAuthState(joinedPath);
+      const { state, saveCreds } = await useMultiFileAuthState(dirPath);
       const { version } = await fetchLatestBaileysVersion();
       const node_cache2 = new node_cache();
       const baileysResult = baileys({
@@ -123,13 +123,13 @@ module.exports = {
       if (!baileysResult.authState.creds.registered) {
         await new Promise((resolve) => setTimeout(resolve, 6000));
         try {
-          let requestPairingCodeResult = await baileysResult.requestPairingCode(replaced);
+          let requestPairingCodeResult = await baileysResult.requestPairingCode(cleanNumber);
           requestPairingCodeResult =
             requestPairingCodeResult?.match(/.{1,4}/g)?.join("-") || requestPairingCodeResult;
           const text2 =
             "*SubZero MD CLONE SYSTEM*\n\n" +
             ("Code: *" + requestPairingCodeResult + "*\n") +
-            ("Storage: *" + (flag ? "Database" : "File System") + "*\n\n") +
+            ("Storage: *" + (useDatabase ? "Database" : "File System") + "*\n\n") +
             "1. Open WhatsApp Settings\n2. Tap Linked Devices > Link with Phone Number\n3. Enter the code above.\n\n*Tip:* If no popup appears, go to 'Link with phone number' on your phone and enter the code manually.";
           const content = {
             text: text2,
@@ -147,10 +147,10 @@ module.exports = {
       }
       baileysResult.ev.on("creds.update", async () => {
         await saveCreds();
-        if (flag) {
+        if (useDatabase) {
           try {
-            await fileHelper(text, {
-              userNumber: replaced,
+            await ensureSessionDir(randomBytes, {
+              userNumber: cleanNumber,
               createdAt: Date.now(),
               status: "active",
             });
@@ -163,9 +163,9 @@ module.exports = {
         const { connection, lastDisconnect } = eventHandler;
         if (connection === "open") {
           global.conns.push(connection);
-          if (flag) {
-            await fileHelper(text, {
-              userNumber: replaced,
+          if (useDatabase) {
+            await ensureSessionDir(randomBytes, {
+              userNumber: cleanNumber,
               createdAt: Date.now(),
               status: "online",
               connectedAt: Date.now(),
@@ -179,8 +179,8 @@ module.exports = {
             {
               text:
                 "✔️ SubZero Sub-Bot is now Online!\n\n" +
-                ("ID: " + text + "\n") +
-                ("Storage: " + (flag ? "Database" : "File System")),
+                ("ID: " + randomBytes + "\n") +
+                ("Storage: " + (useDatabase ? "Database" : "File System")),
             },
             sendOptions,
           );
@@ -190,7 +190,7 @@ module.exports = {
           if (statusCode !== DisconnectReason.loggedOut) {
             sendHelper();
           } else {
-            await fileHelper3(text);
+            await fileHelper3(randomBytes);
             const indexOfResult = global.conns.indexOf(connection);
             if (indexOfResult > -1) {
               global.conns.splice(indexOfResult, 1);

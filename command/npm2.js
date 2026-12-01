@@ -2,14 +2,14 @@
 const axios = require("axios");
 const config = require("../config.js");
 const text = "https://api.princetechn.com/api/search/npmsearch";
-const text2 = "prince";
+const apiKey = "prince";
 const footer = config.footer;
 const callback = (delay) => new Promise((resolve) => setTimeout(resolve, delay));
 const callback2 = async (arg, arg2 = 3) => {
   for (let count = 0; count < arg2; count++) {
     try {
       const options = {
-        apikey: text2,
+        apikey: apiKey,
         packagename: arg,
       };
       const options2 = {
@@ -35,7 +35,7 @@ const callback3 = (arg) => {
   if (!arg || arg.length === 0) {
     return "None";
   }
-  return arg.map((item) => "#" + item.replace(/\s+/g, "")).join(" ");
+  return arg.map((senderId) => "#" + senderId.replace(/\s+/g, "")).join(" ");
 };
 const callback4 = (arg) => {
   if (!arg || Object.keys(arg).length === 0) {

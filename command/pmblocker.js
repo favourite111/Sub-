@@ -5,15 +5,15 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL || !!process.env.DATABASE_URL;
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL || !!process.env.DATABASE_URL;
 const text = "./data/pmblocker.json";
 const text2 =
   "⚠️ Direct messages are blocked!\nYou cannot DM this bot. Please contact the owner in group chats only.";
-async function fileHelper() {
+async function loadData() {
   try {
-    if (flag) {
-      const getSettingResult = await lightweightStore.getSetting("global", "pmblocker");
-      if (!getSettingResult) {
+    if (useDatabase) {
+      const setting = await lightweightStore.getSetting("global", "pmblocker");
+      if (!setting) {
         const options = {
           enabled: false,
           message: text2,
@@ -21,10 +21,10 @@ async function fileHelper() {
         return options;
       }
       return {
-        enabled: !!getSettingResult.enabled,
+        enabled: !!setting.enabled,
         message:
-          typeof getSettingResult.message === "string" && getSettingResult.message.trim()
-            ? getSettingResult.message
+          typeof setting.message === "string" && setting.message.trim()
+            ? setting.message
             : text2,
       };
     } else {
@@ -51,14 +51,14 @@ async function fileHelper() {
     return options;
   }
 }
-async function fileHelper2(arg, trim) {
+async function ensureDataFile(arg, trim) {
   try {
-    const message = await fileHelper();
+    const message = await loadData();
     const options = {
       enabled: !!arg,
       message: typeof trim === "string" && trim.trim() ? trim : message.message,
     };
-    if (flag) {
+    if (useDatabase) {
       await lightweightStore.saveSetting("global", "pmblocker", options);
     } else {
       if (!fs.existsSync("./data")) {
@@ -81,10 +81,10 @@ module.exports = {
   ownerOnly: true,
   async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
-    const value = await fileHelper();
-    const search = args[0]?.toLowerCase();
+    const value = await loadData();
+    const option = args[0]?.toLowerCase();
     const sliceResult = args.slice(1);
-    if (!search || !["on", "off", "status", "setmsg"].includes(search)) {
+    if (!option || !["on", "off", "status", "setmsg"].includes(option)) {
       const sendOptions = {
         quoted: msg,
       };
@@ -93,7 +93,7 @@ module.exports = {
         {
           text:
             "📵 *PM BLOCKER*\n\n" +
-            ("*Storage:* " + (flag ? "Database" : "File System") + "\n\n") +
+            ("*Storage:* " + (useDatabase ? "Database" : "File System") + "\n\n") +
             "*Commands:*\n• `.pmblocker on` - Enable DM blocking\n• `.pmblocker off` - Disable DM blocking\n• `.pmblocker status` - Current status\n• `.pmblocker setmsg <text>` - Set warning message\n\n" +
             ("*Current Status:* " + (value.enabled ? "✅ ENABLED" : "❌ DISABLED")),
         },
@@ -101,7 +101,7 @@ module.exports = {
       );
       return;
     }
-    if (search === "status") {
+    if (option === "status") {
       const sendOptions = {
         quoted: msg,
       };
@@ -111,14 +111,14 @@ module.exports = {
           text:
             "📵 *PM BLOCKER STATUS*\n\n" +
             ("*Status:* " + (value.enabled ? "✅ ENABLED" : "❌ DISABLED") + "\n") +
-            ("*Storage:* " + (flag ? "Database" : "File System") + "\n\n") +
+            ("*Storage:* " + (useDatabase ? "Database" : "File System") + "\n\n") +
             ("*Warning Message:*\n" + value.message),
         },
         sendOptions,
       );
       return;
     }
-    if (search === "setmsg") {
+    if (option === "setmsg") {
       const trimmed = sliceResult.join(" ").trim();
       if (!trimmed) {
         const sendOptions = {
@@ -133,7 +133,7 @@ module.exports = {
         );
         return;
       }
-      await fileHelper2(value.enabled, trimmed);
+      await ensureDataFile(value.enabled, trimmed);
       const content = {
         text: "✅ *PM blocker message updated!*\n\n*New message:*\n" + trimmed,
       };
@@ -143,8 +143,8 @@ module.exports = {
       await sock.sendMessage(chatId, content, sendOptions);
       return;
     }
-    const value2 = search === "on";
-    await fileHelper2(value2, undefined);
+    const value2 = option === "on";
+    await ensureDataFile(value2, undefined);
     const sendOptions = {
       quoted: msg,
     };
@@ -163,6 +163,6 @@ module.exports = {
       sendOptions,
     );
   },
-  readState: fileHelper,
-  writeState: fileHelper2,
+  readState: loadData,
+  writeState: ensureDataFile,
 };

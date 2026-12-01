@@ -9,8 +9,8 @@ module.exports = {
   usage: ".welcome [on/off/message]",
   groupOnly: true,
   adminOnly: true,
-  async handler(arg, arg2, args, arg3) {
-    const { chatId } = arg3;
+  async handler(arg, arg2, args, extra) {
+    const { chatId } = extra;
     const joined = args.join(" ");
     await handleWelcome(arg, chatId, arg2, joined);
   },
@@ -24,7 +24,7 @@ async function handleJoinEvent(sock, chatId, arg) {
   const groupMetadataResult = await sock.groupMetadata(chatId);
   const subject = groupMetadataResult.subject;
   const text = groupMetadataResult.desc || "No description available";
-  const options = {
+  const newsletterInfo = {
     newsletterJid: "120363319098372999@newsletter",
     newsletterName: "MEGA MD",
     serverMessageId: -1,
@@ -32,7 +32,7 @@ async function handleJoinEvent(sock, chatId, arg) {
   const options2 = {
     forwardingScore: 1,
     isForwarded: true,
-    forwardedNewsletterMessageInfo: options,
+    forwardedNewsletterMessageInfo: newsletterInfo,
   };
   const options3 = {
     contextInfo: options2,
@@ -41,8 +41,8 @@ async function handleJoinEvent(sock, chatId, arg) {
   for (const value of arg) {
     try {
       const value2 = typeof value === "string" ? value : value.id || value.toString();
-      const value3 = value2.split("@")[0];
-      let value32 = value3;
+      const number = value2.split("@")[0];
+      let value32 = number;
       try {
         const getBusinessProfileResult = await sock.getBusinessProfile(value2);
         if (getBusinessProfileResult && getBusinessProfileResult.name) {
@@ -132,15 +132,15 @@ async function handleJoinEvent(sock, chatId, arg) {
     } catch (err) {
       console.error("Error sending welcome message:", err);
       const value2 = typeof value === "string" ? value : value.id || value.toString();
-      const value3 = value2.split("@")[0];
+      const number = value2.split("@")[0];
       let value4;
       if (getWelcomeResult) {
         value4 = getWelcomeResult
-          .replace(/{user}/g, "@" + value3)
+          .replace(/{user}/g, "@" + number)
           .replace(/{group}/g, subject)
           .replace(/{description}/g, text);
       } else {
-        value4 = "Welcome @" + value3 + " to " + subject + "! 🎉";
+        value4 = "Welcome @" + number + " to " + subject + "! 🎉";
       }
       const content = {
         text: value4,

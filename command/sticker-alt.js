@@ -6,9 +6,9 @@ const fs_extra = require("fs-extra");
 const path = require("path");
 const footer = config.footer;
 const text = "https://i.postimg.cc/XNTmcqZ3/subzero-menu.png";
-const joinedPath = path.join(process.cwd(), "temp");
-if (!fs_extra.existsSync(joinedPath)) {
-  fs_extra.mkdirSync(joinedPath, {
+const dirPath = path.join(process.cwd(), "temp");
+if (!fs_extra.existsSync(dirPath)) {
+  fs_extra.mkdirSync(dirPath, {
     recursive: true,
   });
 }
@@ -85,7 +85,7 @@ module.exports = {
       const options3 = {
         url: text,
       };
-      const options4 = {
+      const newsletterInfo = {
         image: options3,
         caption: text3,
         contextInfo: {
@@ -101,7 +101,7 @@ module.exports = {
       const sendOptions2 = {
         quoted: msg,
       };
-      await sock.sendMessage(chatId, options4, sendOptions2);
+      await sock.sendMessage(chatId, newsletterInfo, sendOptions2);
       for (let count = 0; count < Math.min(length, 30); count++) {
         try {
           const cached2 = await axios.get(

@@ -9,8 +9,8 @@ module.exports = {
   category: "stalk",
   description: "Get details about an NPM package",
   usage: ".npmstalk <package-name>",
-  async handler(sock, quoted, args, arg) {
-    const { chatId } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId } = extra;
     if (!args[0]) {
       const sendOptions = {
         quoted,

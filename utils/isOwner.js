@@ -1,30 +1,30 @@
 // Powered by Mr Frank
 const config = require("../config.js");
 const { isSudo } = require("./index.js");
-function cleanJid(split) {
-  if (!split) {
+function cleanJid(senderId) {
+  if (!senderId) {
     return "";
   }
-  return split.split(":")[0].split("@")[0];
+  return senderId.split(":")[0].split("@")[0];
 }
-async function fn(includes, sock = null, endsWith = null) {
-  const cleanJidResult = cleanJid(config.ownerNumber);
-  const cleanJidResult2 = cleanJid(includes);
-  if (cleanJidResult2 === cleanJidResult) {
+async function isOwnerOrSudo(senderJid, sock = null, chatId = null) {
+  const ownerClean = cleanJid(config.ownerNumber);
+  const senderClean = cleanJid(senderJid);
+  if (senderClean === ownerClean) {
     return true;
   }
-  const isSudo2 = await isSudo(includes);
-  if (isSudo2) {
+  const isSudoUser = await isSudo(senderJid);
+  if (isSudoUser) {
     return true;
   }
-  if (sock && endsWith && endsWith.endsWith("@g.us") && includes.includes("@lid")) {
+  if (sock && chatId && chatId.endsWith("@g.us") && senderJid.includes("@lid")) {
     try {
-      const groupMetadataResult = await sock.groupMetadata(endsWith);
-      const items = groupMetadataResult.participants || [];
-      const found = items.find((item) => item.lid === includes || item.id === includes);
+      const groupMetadataResult = await sock.groupMetadata(chatId);
+      const participants = groupMetadataResult.participants || [];
+      const found = participants.find((member) => member.lid === senderJid || member.id === senderJid);
       if (found) {
-        const cleanJidResult3 = cleanJid(found.id);
-        if (cleanJidResult3 === cleanJidResult || (await isSudo(found.id))) {
+        const memberClean = cleanJid(found.id);
+        if (memberClean === ownerClean || (await isSudo(found.id))) {
           return true;
         }
       }
@@ -32,27 +32,27 @@ async function fn(includes, sock = null, endsWith = null) {
   }
   return false;
 }
-function isOwnerOnly(arg) {
-  const cleanJidResult = cleanJid(config.ownerNumber);
-  const cleanJidResult2 = cleanJid(arg);
-  return cleanJidResult2 === cleanJidResult;
+function isOwnerOnly(senderJid) {
+  const ownerClean = cleanJid(config.ownerNumber);
+  const senderClean = cleanJid(senderJid);
+  return senderClean === ownerClean;
 }
-async function getCleanName(arg, onWhatsApp) {
-  if (!arg) {
+async function getCleanName(senderJid, onWhatsApp) {
+  if (!senderJid) {
     return "Unknown";
   }
-  const cleanJidResult = cleanJid(arg);
+  const cleanSender = cleanJid(senderJid);
   try {
     if (onWhatsApp) {
-      const onWhatsAppResult = await onWhatsApp.onWhatsApp(arg);
+      const onWhatsAppResult = await onWhatsApp.onWhatsApp(senderJid);
       if (onWhatsAppResult && onWhatsAppResult[0] && onWhatsAppResult[0].exists) {
-        return cleanJidResult;
+        return cleanSender;
       }
     }
   } catch (err) {}
-  return cleanJidResult;
+  return cleanSender;
 }
-module.exports = fn;
+module.exports = isOwnerOrSudo;
 module.exports.isOwnerOnly = isOwnerOnly;
 module.exports.cleanJid = cleanJid;
 module.exports.getCleanName = getCleanName;

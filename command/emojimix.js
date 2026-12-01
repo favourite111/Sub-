@@ -8,10 +8,10 @@ module.exports = {
   category: "stickers",
   description: "Mix two emojis into a sticker",
   usage: ".emojimix 😎+🥰",
-  async handler(sock, msg, arg, extra) {
+  async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
     try {
-      if (!arg[0]) {
+      if (!args[0]) {
         const sendOptions = {
           quoted: msg,
         };
@@ -24,7 +24,7 @@ module.exports = {
         );
         return;
       }
-      if (!arg[0].includes("+")) {
+      if (!args[0].includes("+")) {
         const sendOptions = {
           quoted: msg,
         };
@@ -37,7 +37,7 @@ module.exports = {
         );
         return;
       }
-      const [item, item2] = arg[0].split("+").map((item3) => item3.trim());
+      const [item, item2] = args[0].split("+").map((item3) => item3.trim());
       const text =
         "https://tenor.googleapis.com/v2/featured?key=AIzaSyAyimkuYQYF_FXVALexPuGQctUWRURdCYQ&contentfilter=high&media_filter=png_transparent&component=proactive&collection=emoji_kitchen_v5" +
         ("&q=" + encodeURIComponent(item) + "_" + encodeURIComponent(item2));
@@ -57,15 +57,15 @@ module.exports = {
         return;
       }
       const url = jsonResult.results[0].url;
-      const joinedPath = path.join(process.cwd(), "tmp");
-      if (!fs.existsSync(joinedPath)) {
-        fs.mkdirSync(joinedPath, {
+      const dirPath = path.join(process.cwd(), "tmp");
+      if (!fs.existsSync(dirPath)) {
+        fs.mkdirSync(dirPath, {
           recursive: true,
         });
       }
-      const replaced = path.join(joinedPath, "temp_" + Date.now() + ".png").replace(/\\/g, "/");
+      const replaced = path.join(dirPath, "temp_" + Date.now() + ".png").replace(/\\/g, "/");
       const replaced2 = path
-        .join(joinedPath, "sticker_" + Date.now() + ".webp")
+        .join(dirPath, "sticker_" + Date.now() + ".webp")
         .replace(/\\/g, "/");
       const response2 = await fetch(url);
       const fromResult = Buffer.from(await response2.arrayBuffer());

@@ -5,7 +5,7 @@ const config = require("../config.js");
 const { isButtonMode } = require("../utils/buttons.js");
 const createRequireResult = require;
 const text = "https://api.giftedtech.co.ke/api/download/ytmp4";
-const text2 = "gifted";
+const apiKey = "gifted";
 const footer = config.footer;
 const callback = (delay) => new Promise((resolve) => setTimeout(resolve, delay));
 const items = ["144p", "360p", "480p", "720p", "1080p"];
@@ -13,7 +13,7 @@ const callback2 = async (arg, arg2 = "720p", arg3 = 3) => {
   for (let count = 0; count < arg3; count++) {
     try {
       const options = {
-        apikey: text2,
+        apikey: apiKey,
         url: arg,
         quality: arg2,
       };
@@ -197,7 +197,7 @@ module.exports = {
         };
         key = await sock.sendMessage(chatId, options3, sendOptions);
       }
-      const callback3 = async (messages) => {
+      const sentMessage = async (messages) => {
         try {
           const quoted = messages?.messages[0];
           if (!quoted?.message) {
@@ -218,7 +218,7 @@ module.exports = {
           if (!value4 && !value3) {
             return;
           }
-          sock.ev.off("messages.upsert", callback3);
+          sock.ev.off("messages.upsert", sentMessage);
           const content2 = {
             text: "⏳",
             key: quoted.key,
@@ -300,8 +300,8 @@ module.exports = {
           await sock.sendMessage(chatId, content3, sendOptions);
         }
       };
-      sock.ev.on("messages.upsert", callback3);
-      setTimeout(() => sock.ev.off("messages.upsert", callback3), 180000);
+      sock.ev.on("messages.upsert", sentMessage);
+      setTimeout(() => sock.ev.off("messages.upsert", sentMessage), 180000);
     } catch (err) {
       console.error("Video plugin error:", err.message);
       const content = {

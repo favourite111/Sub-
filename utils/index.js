@@ -8,14 +8,14 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL || !!process.env.DATABASE_URL;
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL || !!process.env.DATABASE_URL;
 const dataFileResult = dataFile("userGroupData.json");
 async function loadUserGroupData() {
   try {
-    if (flag) {
-      const getSetting = await lightweightStore.getSetting("global", "userGroupData");
+    if (useDatabase) {
+      const setting = await lightweightStore.getSetting("global", "userGroupData");
       return (
-        getSetting || {
+        setting || {
           antibadword: {},
           antilink: {},
           welcome: {},
@@ -58,10 +58,10 @@ async function loadUserGroupData() {
     };
   }
 }
-async function saveUserGroupData(arg) {
+async function saveUserGroupData(data) {
   try {
-    if (flag) {
-      await lightweightStore.saveSetting("global", "userGroupData", arg);
+    if (useDatabase) {
+      await lightweightStore.saveSetting("global", "userGroupData", data);
     } else {
       const dirnameResult = path.dirname(dataFileResult);
       if (!fs.existsSync(dirnameResult)) {
@@ -69,7 +69,7 @@ async function saveUserGroupData(arg) {
           recursive: true,
         });
       }
-      fs.writeFileSync(dataFileResult, JSON.stringify(arg, null, 2));
+      fs.writeFileSync(dataFileResult, JSON.stringify(data, null, 2));
     }
     return true;
   } catch (err) {

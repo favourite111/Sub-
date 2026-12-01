@@ -123,8 +123,8 @@ module.exports = {
   category: "info",
   description: "Search Quran verses by surah:ayah or keyword",
   usage: ".quran 1:1\n.quran 2:255\n.quran mercy",
-  async handler(sock, quoted, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId, channelInfo } = extra;
     const trimmed = args.join(" ").trim();
     if (!trimmed) {
       const sendOptions = {
@@ -176,10 +176,10 @@ module.exports = {
           sendOptions,
         );
       } else if (/^\d+$/.test(trimmed) || trimmed.toLowerCase().startsWith("surah")) {
-        const text2 = trimmed.replace(/[^0-9]/g, "") || "1";
-        const cached = await axios.get(text + "/surah/" + text2 + "/en.asad");
+        const cleanNumber = trimmed.replace(/[^0-9]/g, "") || "1";
+        const cached = await axios.get(text + "/surah/" + cleanNumber + "/en.asad");
         const data = cached.data.data;
-        const cached2 = await axios.get(text + "/surah/" + text2 + "/quran-uthmani");
+        const cached2 = await axios.get(text + "/surah/" + cleanNumber + "/quran-uthmani");
         const data2 = cached2.data.data;
         const joined = data.ayahs
           .slice(0, 7)
@@ -215,7 +215,7 @@ module.exports = {
                 "\n\n") +
               (joined + "\n\n") +
               ("_Showing first 7 of " + data.numberOfAyahs + " verses_\n") +
-              ("Use `.quran " + text2 + ":8` for more"),
+              ("Use `.quran " + cleanNumber + ":8` for more"),
             ...channelInfo,
           },
           sendOptions,

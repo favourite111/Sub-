@@ -32,8 +32,8 @@ module.exports = {
   category: "utility",
   description: "Encode any text or media to DNA sequence (ATCG) or decode it back",
   usage: ".dna encode <text or reply to media>\n.dna decode <DNA or reply to DNA file>",
-  async handler(sock, quoted, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId, channelInfo } = extra;
     const value = fn(quoted);
     const text = value?.conversation || value?.extendedTextMessage?.text || "";
     const value2 = fn2(value);
@@ -50,8 +50,8 @@ module.exports = {
         sendOptions,
       );
     }
-    const value3 = args[0]?.toLowerCase();
-    if (value3 !== "encode" && value3 !== "decode") {
+    const option = args[0]?.toLowerCase();
+    if (option !== "encode" && option !== "decode") {
       const content = {
         text: "❌ Use `encode` or `decode`",
         ...channelInfo,
@@ -61,8 +61,8 @@ module.exports = {
       };
       return await sock.sendMessage(chatId, content, sendOptions);
     }
-    const joinedPath = path.join(process.cwd(), "utils", "bin", "dna");
-    if (!fs.existsSync(joinedPath)) {
+    const dirPath = path.join(process.cwd(), "utils", "bin", "dna");
+    if (!fs.existsSync(dirPath)) {
       const content = {
         text: "❌ DNA binary not available on this server (g++ not installed).",
         ...channelInfo,
@@ -78,7 +78,7 @@ module.exports = {
     });
     const now = Date.now();
     try {
-      if (value3 === "encode") {
+      if (option === "encode") {
         let buffer;
         let value4;
         if (value2 && value) {
@@ -129,7 +129,7 @@ module.exports = {
         const joinedPath5 = path.join(joinedPath2, "dna_b64_" + now + ".txt");
         fs.writeFileSync(joinedPath5, text2);
         const promisifyResultResult = await promisifyResult(
-          '"' + joinedPath + '" encode "' + text2 + '"',
+          '"' + dirPath + '" encode "' + text2 + '"',
           {
             timeout: 30000,
             maxBuffer: 52428800,
@@ -178,8 +178,8 @@ module.exports = {
             message: options,
           };
           const options22 = options2;
-          const downloadMediaMessageResult = await downloadMediaMessage(options22, "buffer", {});
-          replace = downloadMediaMessageResult.toString("utf8").trim();
+          const mediaBuffer = await downloadMediaMessage(options22, "buffer", {});
+          replace = mediaBuffer.toString("utf8").trim();
         } else {
           replace = args.slice(1).join(" ").trim() || text;
         }
@@ -213,7 +213,7 @@ module.exports = {
         };
         await sock.sendMessage(chatId, content, sendOptions);
         const { stdout, stderr } = await promisifyResult(
-          '"' + joinedPath + '" decode "' + replaced + '"',
+          '"' + dirPath + '" decode "' + replaced + '"',
           {
             timeout: 30000,
             maxBuffer: 52428800,

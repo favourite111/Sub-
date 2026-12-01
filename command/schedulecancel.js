@@ -6,11 +6,11 @@ module.exports = {
   category: "utility",
   description: "Cancel a scheduled message by its ID",
   usage: ".schedulecancel <ID>",
-  async handler(sock, msg, length, extra) {
+  async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
     const remoteJid = extra.senderId || msg.key.remoteJid;
     const options = extra.channelInfo || {};
-    if (!length || length.length === 0) {
+    if (!args || args.length === 0) {
       const content = {
         text: "❌ Please provide the schedule ID.\n\nUsage: `.schedulecancel <ID>`\nGet IDs: `.schedulelist`",
         ...options,
@@ -20,7 +20,7 @@ module.exports = {
       };
       return await sock.sendMessage(chatId, content, sendOptions);
     }
-    const upper = length[0].toUpperCase();
+    const upper = args[0].toUpperCase();
     const loadSchedulesResult = await loadSchedules();
     const findIndexResult = loadSchedulesResult.findIndex(
       (extra2) =>

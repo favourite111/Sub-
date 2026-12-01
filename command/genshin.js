@@ -14,9 +14,9 @@ module.exports = {
   category: "stalk",
   description: "Stalk Genshin Impact UID",
   usage: ".genshin <UID>",
-  async handler(sock, msg, length, extra) {
+  async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
-    if (!length.length) {
+    if (!args.length) {
       const sendOptions = {
         quoted: msg,
       };
@@ -28,11 +28,11 @@ module.exports = {
         sendOptions,
       );
     }
-    const value = length[0];
+    const option = args[0];
     try {
       const content = {
         apikey: "guru",
-        text: value,
+        text: option,
       };
       const options = {
         params: content,

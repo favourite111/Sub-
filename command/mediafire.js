@@ -37,8 +37,8 @@ module.exports = {
   category: "download",
   description: "Download files from MediaFire",
   usage: ".mediafire <url>",
-  async handler(sock, quoted, args, arg) {
-    const { chatId } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId } = extra;
     const joined = args.join(" ");
     const sendOptions = {
       quoted,
@@ -83,13 +83,13 @@ module.exports = {
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/115.0.0.0 Safari/537.36",
         Referer: joined,
       };
-      const options2 = {
+      const requestOptions = {
         method: "get",
         url: value.link,
         responseType: "arraybuffer",
         headers: options,
       };
-      const axiosResult = await axios(options2);
+      const axiosResult = await axios(requestOptions);
       const fromResult = Buffer.from(axiosResult.data);
       if (fromResult.length < 10000) {
         return await sock.sendMessage(chatId, {

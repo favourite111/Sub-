@@ -120,7 +120,7 @@ module.exports = {
   },
 };
 const callback = (delay) => new Promise((resolve) => setTimeout(resolve, delay));
-async function sendHelper(sock, quoted, arg, arg2, arg3) {
+async function sendHelper(sock, quoted, arg, arg2, chatId) {
   const count = 20;
   for (let count2 = 1; count2 <= arg2; count2++) {
     const number = Math.round((count2 / arg2) * count);
@@ -131,7 +131,7 @@ async function sendHelper(sock, quoted, arg, arg2, arg3) {
     const sendOptions = {
       quoted,
     };
-    await sock.sendMessage(arg3, content, sendOptions);
+    await sock.sendMessage(chatId, content, sendOptions);
     await callback(1000);
   }
 }

@@ -9,8 +9,8 @@ module.exports = {
   category: "utility",
   description: "Lookup phone number country, carrier and type",
   usage: ".siminfo <phone number with country code>\nExample: .siminfo +923001234567",
-  async handler(sock, quoted, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId, channelInfo } = extra;
     const replaced = args.join("").trim().replace(/\s+/g, "");
     if (!replaced) {
       const sendOptions = {
@@ -26,8 +26,8 @@ module.exports = {
       );
     }
     try {
-      const joinedPath = path.join(process.cwd(), "utils", "siminfo.py");
-      const { stdout } = await promisifyResult('python3 "' + joinedPath + '" "' + replaced + '"', {
+      const filePath = path.join(process.cwd(), "utils", "siminfo.py");
+      const { stdout } = await promisifyResult('python3 "' + filePath + '" "' + replaced + '"', {
         timeout: 10000,
       });
       const parsed = JSON.parse(stdout.trim());

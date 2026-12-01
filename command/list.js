@@ -73,10 +73,10 @@ module.exports = {
   category: "general",
   description: "Show all SubZero V7 commands",
   usage: ".menu [command]",
-  async handler(sock, msg, length, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, msg, args, extra) {
+    const { chatId, channelInfo } = extra;
     const value = config.prefixes[0];
-    const joinedPath = path.join(process.cwd(), "assets/thumb.png");
+    const filePath = path.join(process.cwd(), "assets/thumb.png");
     const content = {
       text: "⏳",
       key: msg.key,
@@ -87,33 +87,33 @@ module.exports = {
     sock.sendMessage(chatId, options).catch(() => {});
     async function fileHelper() {
       try {
-        const getSettingResult = await lightweightStore.getSetting("global", "menuImage");
-        if (getSettingResult?.url) {
+        const setting = await lightweightStore.getSetting("global", "menuImage");
+        if (setting?.url) {
           const match =
-            getSettingResult.url.match(/\.(mp4|mov|mkv|avi|webm)(\?|$)/i) ||
-            getSettingResult.type === "video";
+            setting.url.match(/\.(mp4|mov|mkv|avi|webm)(\?|$)/i) ||
+            setting.type === "video";
           const options2 = {
             type: match ? "video" : "image",
-            url: getSettingResult.url,
+            url: setting.url,
           };
           return options2;
         }
       } catch (err) {}
-      if (fs.existsSync(joinedPath)) {
+      if (fs.existsSync(filePath)) {
         const options2 = {
           type: "image",
-          url: joinedPath,
+          url: filePath,
         };
         return options2;
       }
-      const value2 = items[Math.floor(Math.random() * items.length)];
-      const options2 = {
+      const picked = items[Math.floor(Math.random() * items.length)];
+      const imageSource = {
         type: "image",
-        url: value2,
+        url: picked,
       };
-      return options2;
+      return imageSource;
     }
-    const options2 = {
+    const newsletterInfo = {
       forwardingScore: 1,
       isForwarded: true,
       forwardedNewsletterMessageInfo: {
@@ -123,8 +123,8 @@ module.exports = {
       },
     };
     try {
-      if (length.length) {
-        const lower = length[0].toLowerCase();
+      if (args.length) {
+        const lower = args[0].toLowerCase();
         let cached = commandHandler.commands.get(lower);
         if (!cached && commandHandler.aliases.has(lower)) {
           const cached2 = commandHandler.aliases.get(lower);
@@ -142,7 +142,7 @@ module.exports = {
           const content3 = {
             text:
               '❌ Command *"' +
-              length[0] +
+              args[0] +
               '"* not found.\n\nUse *' +
               value +
               "menu* to see all commands.",
@@ -188,7 +188,7 @@ module.exports = {
                   url: value2.url,
                 },
                 caption: text,
-                contextInfo: options2,
+                contextInfo: newsletterInfo,
               }
             : {
                 text,
@@ -223,7 +223,7 @@ module.exports = {
           : {}),
       };
       options3.caption = resolvedPath;
-      options3.contextInfo = options2;
+      options3.contextInfo = newsletterInfo;
       const sendOptions = {
         quoted: pollMessage,
       };
@@ -269,7 +269,7 @@ module.exports = {
             : {}),
         };
         options4.caption = value2;
-        options4.contextInfo = options2;
+        options4.contextInfo = newsletterInfo;
         const sendOptions = {
           quoted: pollMessage,
         };

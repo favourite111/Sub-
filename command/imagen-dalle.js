@@ -22,7 +22,7 @@ const callback = async (arg) => {
   }
   throw new Error("All image generation APIs failed");
 };
-const callback2 = (arg) => {
+const picked = (arg) => {
   const items2 = [
     "high quality",
     "detailed",
@@ -78,7 +78,7 @@ module.exports = {
       sendOptions,
     );
     try {
-      const callback2Result = callback2(trimmed);
+      const callback2Result = picked(trimmed);
       const callbackResult = await callback(callback2Result);
       const options2 = {
         image: callbackResult,

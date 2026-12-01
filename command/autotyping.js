@@ -7,13 +7,13 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL || !!process.env.DATABASE_URL;
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL || !!process.env.DATABASE_URL;
 const dataFileResult = dataFile("autotyping.json");
-async function fileHelper() {
-  if (flag) {
-    const getSetting = await lightweightStore.getSetting("global", "autotyping");
+async function ensureDataFile() {
+  if (useDatabase) {
+    const setting = await lightweightStore.getSetting("global", "autotyping");
     return (
-      getSetting || {
+      setting || {
         enabled: false,
       }
     );
@@ -39,16 +39,16 @@ async function fileHelper() {
     return JSON.parse(fs.readFileSync(dataFileResult, "utf-8"));
   }
 }
-async function fileHelper2(arg) {
-  if (flag) {
-    await lightweightStore.saveSetting("global", "autotyping", arg);
+async function saveData(data) {
+  if (useDatabase) {
+    await lightweightStore.saveSetting("global", "autotyping", data);
   } else {
-    fs.writeFileSync(dataFileResult, JSON.stringify(arg, null, 2));
+    fs.writeFileSync(dataFileResult, JSON.stringify(data, null, 2));
   }
 }
 async function fn() {
   try {
-    const enabled = await fileHelper();
+    const enabled = await ensureDataFile();
     return enabled.enabled;
   } catch (err) {
     console.error("Error checking autotyping status:", err);
@@ -57,8 +57,8 @@ async function fn() {
 }
 async function fn2() {
   try {
-    const getSettingResult = await lightweightStore.getSetting("global", "stealthMode");
-    return getSettingResult && getSettingResult.enabled;
+    const setting = await lightweightStore.getSetting("global", "stealthMode");
+    return setting && setting.enabled;
   } catch (err) {
     return false;
   }
@@ -144,9 +144,9 @@ module.exports = {
     const chatId = extra.chatId || msg.key.remoteJid;
     const options = extra.channelInfo || {};
     try {
-      const enabled = await fileHelper();
-      const value = args[0]?.toLowerCase();
-      if (!value) {
+      const enabled = await ensureDataFile();
+      const option = args[0]?.toLowerCase();
+      if (!option) {
         const value2 = await fn2();
         const sendOptions = {
           quoted: msg,
@@ -158,7 +158,7 @@ module.exports = {
               "*⌨️ AUTOTYPING STATUS*\n\n" +
               ("*Current Status:* " + (enabled.enabled ? "✅ Enabled" : "❌ Disabled") + "\n") +
               ("*Ghost Mode:* " + (value2 ? "👻 Active (blocks typing)" : "❌ Inactive") + "\n") +
-              ("*Storage:* " + (flag ? "Database" : "File System") + "\n\n") +
+              ("*Storage:* " + (useDatabase ? "Database" : "File System") + "\n\n") +
               '*Commands:*\n• `.autotyping on` - Enable auto-typing\n• `.autotyping off` - Disable auto-typing\n\n*What it does:*\nWhen enabled, the bot will show "typing..." indicator while processing messages and commands.\n\n*Note:* Ghost mode overrides autotyping to maintain stealth.',
             ...options,
           },
@@ -166,7 +166,7 @@ module.exports = {
         );
         return;
       }
-      if (value === "on" || value === "enable") {
+      if (option === "on" || option === "enable") {
         if (enabled.enabled) {
           const content = {
             text: "⚠️ *Autotyping is already enabled*",
@@ -179,7 +179,7 @@ module.exports = {
           return;
         }
         enabled.enabled = true;
-        await fileHelper2(enabled);
+        await saveData(enabled);
         const value2 = await fn2();
         const content = {
           text:
@@ -193,7 +193,7 @@ module.exports = {
           quoted: msg,
         };
         await sock.sendMessage(chatId, content, sendOptions);
-      } else if (value === "off" || value === "disable") {
+      } else if (option === "off" || option === "disable") {
         if (!enabled.enabled) {
           const content = {
             text: "⚠️ *Autotyping is already disabled*",
@@ -206,7 +206,7 @@ module.exports = {
           return;
         }
         enabled.enabled = false;
-        await fileHelper2(enabled);
+        await saveData(enabled);
         const content = {
           text: "❌ *Auto-typing disabled!*\n\nThe bot will no longer show typing indicator.",
           ...options,

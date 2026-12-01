@@ -7,8 +7,8 @@ module.exports = {
   usage: ".tagnotadmin",
   groupOnly: true,
   adminOnly: true,
-  async handler(sock, quoted, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId, channelInfo } = extra;
     try {
       const groupMetadataResult = await sock.groupMetadata(chatId);
       const items = groupMetadataResult.participants || [];
@@ -25,8 +25,8 @@ module.exports = {
         return;
       }
       let text = "🔊 *Hello Everyone:*\n\n";
-      mapped.forEach((entry) => {
-        text += "@" + entry.split("@")[0] + "\n";
+      mapped.forEach((senderId) => {
+        text += "@" + senderId.split("@")[0] + "\n";
       });
       const content = {
         text,

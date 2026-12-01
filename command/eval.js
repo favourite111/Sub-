@@ -5,7 +5,7 @@ const { proto, generateWAMessageFromContent } = require("@whiskeysockets/baileys
 const config = require("../config.js");
 const footer = config.footer;
 const text = "https://i.postimg.cc/XNTmcqZ3/subzero-menu.png";
-const set = new Set();
+const seen = new Set();
 module.exports = {
   command: "eval",
   aliases: [">", "exec", "run"],
@@ -37,10 +37,10 @@ module.exports = {
         sendOptions,
       );
     }
-    if (set.has(id)) {
+    if (seen.has(id)) {
       return;
     }
-    set.add(id);
+    seen.add(id);
     const content = {
       text: "⚡",
       key: msg.key,
@@ -208,6 +208,6 @@ module.exports = {
       };
       await sock.sendMessage(chatId, content3, sendOptions2);
     }
-    setTimeout(() => set.delete(id), 5000);
+    setTimeout(() => seen.delete(id), 5000);
   },
 };

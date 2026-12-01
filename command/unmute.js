@@ -7,8 +7,8 @@ module.exports = {
   usage: ".unmute",
   groupOnly: true,
   adminOnly: true,
-  async handler(sock, quoted, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId, channelInfo } = extra;
     try {
       await sock.groupSettingUpdate(chatId, "not_announcement");
       const content = {

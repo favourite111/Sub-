@@ -6,8 +6,8 @@ module.exports = {
   description: "Show bot status information",
   usage: ".uptime",
   isPrefixless: true,
-  async handler(sock, key) {
-    const remoteJid = key.key.remoteJid;
+  async handler(sock, msg) {
+    const remoteJid = msg.key.remoteJid;
     const value = require("../utils/commandHandler.js");
     const number = process.uptime() * 1000;
     const callback = (arg) => {

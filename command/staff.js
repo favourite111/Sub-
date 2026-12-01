@@ -6,8 +6,8 @@ module.exports = {
   description: "Display list of group admins",
   usage: ".staff",
   groupOnly: true,
-  async handler(sock, quoted, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId, channelInfo } = extra;
     try {
       const groupMetadataResult = await sock.groupMetadata(chatId);
       let value;

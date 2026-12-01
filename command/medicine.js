@@ -6,8 +6,8 @@ module.exports = {
   category: "info",
   description: "Get medicine/drug info: uses, side effects, warnings",
   usage: ".medicine aspirin\n.medicine paracetamol",
-  async handler(sock, quoted, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId, channelInfo } = extra;
     const trimmed = args.join(" ").trim();
     if (!trimmed) {
       const sendOptions = {

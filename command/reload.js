@@ -6,8 +6,8 @@ module.exports = {
   description: "Reload all subzero commands",
   usage: ".reload",
   ownerOnly: true,
-  async handler(sock, key, arg) {
-    const remoteJid = key.key.remoteJid;
+  async handler(sock, msg, arg) {
+    const remoteJid = msg.key.remoteJid;
     const value = require("../utils/commandHandler.js");
     try {
       const now = Date.now();

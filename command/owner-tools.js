@@ -194,11 +194,11 @@ module.exports = [
     ownerOnly: true,
     async handler(sock, msg, args, extra) {
       const chatId = extra.chatId || msg.key.remoteJid;
-      const arg = args[0];
+      const option = args[0];
       const sendOptions = {
         quoted: msg,
       };
-      if (!arg || !arg.includes("whatsapp.com/channel/")) {
+      if (!option || !option.includes("whatsapp.com/channel/")) {
         return sock.sendMessage(
           chatId,
           {
@@ -208,7 +208,7 @@ module.exports = [
         );
       }
       try {
-        const value = arg.split("whatsapp.com/channel/")[1];
+        const value = option.split("whatsapp.com/channel/")[1];
         const newsletterMetadataResult = await sock.newsletterMetadata("invite", value);
         const sendOptions2 = {
           quoted: msg,
@@ -260,8 +260,8 @@ module.exports = [
       try {
         const groupMetadataResult = await sock.groupMetadata(chatId);
         const length = groupMetadataResult.participants.length;
-        const text = sock.user.id.split(":")[0] + "@s.whatsapp.net";
-        let items = [text];
+        const botJid = sock.user.id.split(":")[0] + "@s.whatsapp.net";
+        let items = [botJid];
         if (sock.store?.presences?.[chatId]) {
           for (const [item, item2] of Object.entries(sock.store.presences[chatId])) {
             if (item2.lastKnownPresence === "available" && !items.includes(item)) {
@@ -278,13 +278,13 @@ module.exports = [
           "\n🟢 *Online:* " +
           items.length +
           "\n\n";
-        items.forEach((entry, entry2) => {
+        items.forEach((senderId, entry2) => {
           text2 +=
-            (entry === text ? "🤖" : "👤") +
+            (senderId === botJid ? "🤖" : "👤") +
             " " +
             (entry2 + 1) +
             ". @" +
-            entry.split("@")[0] +
+            senderId.split("@")[0] +
             "\n";
         });
         text2 += "\n> " + config.footer;
@@ -331,8 +331,8 @@ module.exports = [
     usage: ".tgstickers https://t.me/addstickers/PackName",
     async handler(sock, msg, args, extra) {
       const chatId = extra.chatId || msg.key.remoteJid;
-      const arg = args[0];
-      if (!arg || !arg.includes("t.me/addstickers/")) {
+      const option = args[0];
+      if (!option || !option.includes("t.me/addstickers/")) {
         const sendOptions = {
           quoted: msg,
         };
@@ -353,7 +353,7 @@ module.exports = [
       };
       await sock.sendMessage(chatId, options);
       try {
-        const value = arg.split("/addstickers/")[1];
+        const value = option.split("/addstickers/")[1];
         const text = "8041800861:AAEpSfx3seoEgnjA66jYPTuqZ9sB0eBPnbQ";
         const { data } = await axios.get(
           "https://api.telegram.org/bot" + text + "/getStickerSet?name=" + value,
@@ -584,7 +584,7 @@ module.exports = [
           sendOptions,
         );
       }
-      const text2 = replace.replace(/[^0-9]/g, "") + "@s.whatsapp.net";
+      const cleanNumber = replace.replace(/[^0-9]/g, "") + "@s.whatsapp.net";
       const content = {
         text: "💣 *Spamming " + replace + " with " + minResult + " messages...*",
       };
@@ -596,7 +596,7 @@ module.exports = [
         const content2 = {
           text: value,
         };
-        await sock.sendMessage(text2, content2);
+        await sock.sendMessage(cleanNumber, content2);
         await callback(700);
       }
       const content2 = {

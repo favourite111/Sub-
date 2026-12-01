@@ -9,8 +9,8 @@ module.exports = {
   category: "utility",
   description: "Encrypt or decrypt text using Caesar, Vigenere, or XOR cipher",
   usage: ".cipher <type> <encode|decode> <key> <text>",
-  async handler(sock, quoted, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId, channelInfo } = extra;
     if (args.length < 4) {
       const sendOptions = {
         quoted,

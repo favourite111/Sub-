@@ -24,9 +24,9 @@ module.exports = {
           sendOptions,
         );
       }
-      const value = cached.data[Math.floor(Math.random() * cached.data.length)];
+      const picked = cached.data[Math.floor(Math.random() * cached.data.length)];
       const options = {
-        url: value,
+        url: picked,
       };
       const options2 = {
         image: options,

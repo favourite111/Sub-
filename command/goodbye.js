@@ -12,8 +12,8 @@ async function sendHelper(sock, chatId, arg) {
   for (const value of arg) {
     try {
       const value2 = typeof value === "string" ? value : value.id || value.toString();
-      const value3 = value2.split("@")[0];
-      let value32 = value3;
+      const number = value2.split("@")[0];
+      let value32 = number;
       try {
         const getBusinessProfileResult = await sock.getBusinessProfile(value2);
         if (getBusinessProfileResult && getBusinessProfileResult.name) {
@@ -75,12 +75,12 @@ async function sendHelper(sock, chatId, arg) {
     } catch (err) {
       console.error("Error sending goodbye message:", err);
       const value2 = typeof value === "string" ? value : value.id || value.toString();
-      const value3 = value2.split("@")[0];
+      const number = value2.split("@")[0];
       let value4;
       if (getGoodbyeResult) {
-        value4 = getGoodbyeResult.replace(/{user}/g, "@" + value3).replace(/{group}/g, subject);
+        value4 = getGoodbyeResult.replace(/{user}/g, "@" + number).replace(/{group}/g, subject);
       } else {
-        value4 = "Goodbye @" + value3 + "! 👋";
+        value4 = "Goodbye @" + number + "! 👋";
       }
       const content = {
         text: value4,

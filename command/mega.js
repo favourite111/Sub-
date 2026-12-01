@@ -65,7 +65,7 @@ module.exports = {
       const sendOptions = {
         quoted: msg,
       };
-      const { key } = await sock.sendMessage(
+      const { sentMessage } = await sock.sendMessage(
         chatId,
         {
           text:
@@ -96,7 +96,7 @@ module.exports = {
               "% [" +
               callback2Result +
               "]",
-            edit: key,
+            edit: sentMessage,
           });
           now = Date.now();
         }

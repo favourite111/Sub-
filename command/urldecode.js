@@ -9,20 +9,20 @@ const count = 60000;
 function fn(message) {
   return message?.message?.extendedTextMessage?.contextInfo?.quotedMessage || null;
 }
-async function sendHelper(sock, arg, arg2, quoted, length, fileName) {
-  if (length.length > count) {
-    const joinedPath = path.join(process.cwd(), "temp", fileName);
-    fs.mkdirSync(path.dirname(joinedPath), {
+async function sendHelper(sock, chatId, arg2, quoted, data, fileName) {
+  if (data.length > count) {
+    const dirPath = path.join(process.cwd(), "temp", fileName);
+    fs.mkdirSync(path.dirname(dirPath), {
       recursive: true,
     });
-    fs.writeFileSync(joinedPath, length);
+    fs.writeFileSync(dirPath, data);
     const sendOptions = {
       quoted,
     };
     await sock.sendMessage(
-      arg,
+      chatId,
       {
-        document: fs.readFileSync(joinedPath),
+        document: fs.readFileSync(dirPath),
         mimetype: "text/plain",
         fileName,
         caption: "🌐 Result too large for WhatsApp, sent as file.",
@@ -31,17 +31,17 @@ async function sendHelper(sock, arg, arg2, quoted, length, fileName) {
       sendOptions,
     );
     try {
-      fs.unlinkSync(joinedPath);
+      fs.unlinkSync(dirPath);
     } catch {}
   } else {
     const content = {
-      text: length,
+      text: data,
       ...arg2,
     };
     const sendOptions = {
       quoted,
     };
-    await sock.sendMessage(arg, content, sendOptions);
+    await sock.sendMessage(chatId, content, sendOptions);
   }
 }
 module.exports = {
@@ -50,10 +50,10 @@ module.exports = {
   category: "utility",
   description: "Encode/decode URLs or extract all links from text/files",
   usage: ".urldecode <url>\n.urlencode <text>\n.extractlinks <text or reply to file>",
-  async handler(sock, quoted, args, arg) {
-    const { chatId, channelInfo, userMessage } = arg;
-    const joinedPath = path.join(process.cwd(), "utils", "urltool.py");
-    if (!fs.existsSync(joinedPath)) {
+  async handler(sock, quoted, args, extra) {
+    const { chatId, channelInfo, userMessage } = extra;
+    const filePath = path.join(process.cwd(), "utils", "urltool.py");
+    if (!fs.existsSync(filePath)) {
       const content = {
         text: "❌ urltool.py not found in utils/.",
         ...channelInfo,
@@ -106,8 +106,8 @@ module.exports = {
         sendOptions,
       );
     }
-    const joinedPath2 = path.join(process.cwd(), "temp");
-    fs.mkdirSync(joinedPath2, {
+    const dirPath = path.join(process.cwd(), "temp");
+    fs.mkdirSync(dirPath, {
       recursive: true,
     });
     const now = Date.now();
@@ -129,11 +129,11 @@ module.exports = {
           message: options,
         };
         const options22 = options2;
-        const downloadMediaMessageResult = await downloadMediaMessage(options22, "buffer", {});
-        const joinedPath3 = path.join(joinedPath2, "url_in_" + now + ".txt");
-        fs.writeFileSync(joinedPath3, downloadMediaMessageResult);
+        const mediaBuffer = await downloadMediaMessage(options22, "buffer", {});
+        const joinedPath3 = path.join(dirPath, "url_in_" + now + ".txt");
+        fs.writeFileSync(joinedPath3, mediaBuffer);
         const promisifyResultResult = await promisifyResult(
-          'python3 "' + joinedPath + '" extract --file "' + joinedPath3 + '"',
+          'python3 "' + filePath + '" extract --file "' + joinedPath3 + '"',
           {
             timeout: 30000,
           },
@@ -145,7 +145,7 @@ module.exports = {
       } else {
         const replaced = text3.replace(/'/g, "'\"'\"'");
         const promisifyResultResult = await promisifyResult(
-          'python3 "' + joinedPath + '" ' + text2 + " '" + replaced + "'",
+          'python3 "' + filePath + '" ' + text2 + " '" + replaced + "'",
           {
             timeout: 30000,
           },

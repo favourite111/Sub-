@@ -2,7 +2,7 @@
 const axios = require("axios");
 const config = require("../config.js");
 const text = "https://api.princetechn.com/api/tools/ssweb";
-const text2 = "prince";
+const apiKey = "prince";
 const footer = config.footer;
 const callback = (delay) => new Promise((resolve) => setTimeout(resolve, delay));
 const callback2 = (arg) => {
@@ -13,17 +13,17 @@ const callback2 = (arg) => {
     return false;
   }
 };
-const callback3 = (startsWith) => {
-  if (!startsWith.startsWith("http://") && !startsWith.startsWith("https://")) {
-    return "https://" + startsWith;
+const callback3 = (senderId) => {
+  if (!senderId.startsWith("http://") && !senderId.startsWith("https://")) {
+    return "https://" + senderId;
   }
-  return startsWith;
+  return senderId;
 };
 const callback4 = async (arg, arg2 = 3) => {
   for (let count = 0; count < arg2; count++) {
     try {
       const options = {
-        apikey: text2,
+        apikey: apiKey,
         url: arg,
       };
       const cached = await axios.get(text, {

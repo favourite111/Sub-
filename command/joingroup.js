@@ -11,8 +11,8 @@ module.exports = {
     const options = extra.channelInfo || {};
     const lower = (extra.rawText || "").toLowerCase();
     const startsWith = lower.startsWith(".groupinfo");
-    const arg = args[0];
-    if (!arg) {
+    const option = args[0];
+    if (!option) {
       const sendOptions = {
         quoted: msg,
       };
@@ -28,7 +28,7 @@ module.exports = {
         sendOptions,
       );
     }
-    const trimmed = arg.replace("https://chat.whatsapp.com/", "").trim();
+    const trimmed = option.replace("https://chat.whatsapp.com/", "").trim();
     try {
       if (startsWith) {
         const groupGetInviteInfoResult = await sock.groupGetInviteInfo(trimmed);

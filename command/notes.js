@@ -4,21 +4,21 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
 const options = {};
 async function fn(arg) {
-  if (flag) {
-    const getSetting = await lightweightStore.getSetting(arg, "notes");
-    return getSetting || [];
+  if (useDatabase) {
+    const setting = await lightweightStore.getSetting(arg, "notes");
+    return setting || [];
   } else {
     return options[arg] || [];
   }
 }
-async function fn2(arg, arg2) {
-  if (flag) {
-    await lightweightStore.saveSetting(arg, "notes", arg2);
+async function fn2(data, arg2) {
+  if (useDatabase) {
+    await lightweightStore.saveSetting(data, "notes", arg2);
   } else {
-    options[arg] = arg2;
+    options[data] = arg2;
   }
 }
 module.exports = {
@@ -35,7 +35,7 @@ module.exports = {
       const trimmed = args.slice(1).join(" ").trim();
       const text =
         "\n╭───── *『 NOTES 』* ───◆\n┃ Store notes for later use\n┃ Storage: " +
-        (flag ? "Database 🗄️" : "Memory 📁") +
+        (useDatabase ? "Database 🗄️" : "Memory 📁") +
         "\n┃\n┃ ● Add Note\n┃    .notes add your text here\n┃\n┃ ● Get All Notes\n┃    .notes all\n┃\n┃ ● Delete Note\n┃    .notes del noteID\n┃\n┃ ● Delete All Notes\n┃    .notes delall\n╰━━━━━━━━━━━━━━━━━──⊷";
       if (!value) {
         const content = {
@@ -68,7 +68,7 @@ module.exports = {
         });
         await fn2(remoteJid, value2);
         const content = {
-          text: "✅ Note saved.\nID: " + value3 + "\nStorage: " + (flag ? "Database" : "Memory"),
+          text: "✅ Note saved.\nID: " + value3 + "\nStorage: " + (useDatabase ? "Database" : "Memory"),
         };
         const sendOptions = {
           quoted: msg,

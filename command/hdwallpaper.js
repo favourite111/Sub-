@@ -2,14 +2,14 @@
 const axios = require("axios");
 const config = require("../config.js");
 const text = "https://api.princetechn.com/api/search/wallpaper";
-const text2 = "prince";
+const apiKey = "prince";
 const footer = config.footer;
 const callback = (delay) => new Promise((resolve) => setTimeout(resolve, delay));
 const callback2 = async (arg, arg2 = 3) => {
   for (let count = 0; count < arg2; count++) {
     try {
       const options = {
-        apikey: text2,
+        apikey: apiKey,
         query: arg,
       };
       const options2 = {
@@ -31,8 +31,8 @@ const callback2 = async (arg, arg2 = 3) => {
   }
   throw new Error("All attempts failed");
 };
-const callback3 = (arg) => {
-  return arg[0];
+const callback3 = (args) => {
+  return args[0];
 };
 const callback4 = (match) => {
   const matchResult = match.match(/_w(\d+)\./);
@@ -98,7 +98,7 @@ module.exports = {
       });
       value += "\n📌 Reply with *1-" + sliceResult.length + "* to get the wallpaper\n\n";
       value += "> " + footer;
-      const value2 = Date.now() + "-" + Math.random().toString(36).substr(2, 9);
+      const now = Date.now() + "-" + Math.random().toString(36).substr(2, 9);
       const content2 = {
         text: value,
       };

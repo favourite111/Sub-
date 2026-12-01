@@ -24,16 +24,16 @@ const TERMINAL_STATUSES = new Set([401, 403, 404, 410]);
 
 /** "june-x~abc123" -> { handle: "JUNE-X~abc123", body: "abc123" } */
 function parseSessionHandle(raw) {
-  const value = String(raw || "").trim();
-  if (!value) {
+  const input = String(raw || "").trim();
+  if (!input) {
     throw new Error("No session ID given. Set SESSION_ID in .env or config.js.");
   }
-  if (!HANDLE_PREFIX.test(value)) {
+  if (!HANDLE_PREFIX.test(input)) {
     throw new Error(
       'Invalid session ID. It must look like "JUNE-X~abc123" (prefix "JUNE-X~" + 4-20 letters/digits).',
     );
   }
-  const body = value.slice(7);
+  const body = input.slice(7);
   if (!HANDLE_BODY.test(body)) {
     throw new Error(
       `Invalid session ID body "${body}". Expected 4-20 letters or digits after "JUNE-X~".`,
@@ -43,8 +43,8 @@ function parseSessionHandle(raw) {
 }
 
 /** base64 -> gunzip -> JSON, or a plain JSON body */
-function decodeSessionPayload(text) {
-  const raw = String(text || "").trim();
+function decodeSessionPayload(payload) {
+  const raw = String(payload || "").trim();
   if (!raw) throw new Error("Session server returned an empty response.");
 
   // legacy JSON shape: { success, session }

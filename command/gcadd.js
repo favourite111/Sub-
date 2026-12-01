@@ -7,8 +7,8 @@ module.exports = {
   usage: ".add <number> or reply to vcard/message",
   groupOnly: true,
   adminOnly: true,
-  async handler(sock, message, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, message, args, extra) {
+    const { chatId, channelInfo } = extra;
     let startsWith = null;
     if (message.message?.extendedTextMessage?.contextInfo?.quotedMessage) {
       const quotedMessage = message.message.extendedTextMessage.contextInfo.quotedMessage;

@@ -134,10 +134,10 @@ module.exports = {
       const zeemoMp4Result = await zeemoMp4(value, "720");
       const mapped = zeemoMp4Result.availableQualities || items.map((item) => item + "p");
       const joined = mapped
-        .map((item, item2) => {
-          const replaced = item.replace("p", "");
+        .map((senderId, item2) => {
+          const replaced = senderId.replace("p", "");
           const value3 = replaced === "720";
-          return item2 + 1 + ". " + item + " " + (value3 ? "(default)" : "");
+          return item2 + 1 + ". " + senderId + " " + (value3 ? "(default)" : "");
         })
         .join("\n");
       const options2 = {
@@ -219,16 +219,16 @@ module.exports = {
                 length = Buffer.from(cached.data);
               } catch (err) {
                 console.log("Direct download failed, trying with alternative headers...");
-                const options6 = {
+                const requestOptions = {
                   responseType: "arraybuffer",
                   headers: {},
                   timeout: 120000,
                 };
-                options6.headers["User-Agent"] =
+                requestOptions.headers["User-Agent"] =
                   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
-                options6.headers.Referer = "https://www.youtube.com/";
-                options6.headers.Accept = "video/mp4";
-                const cached = await axios.get(zeemoMp4Result2.downloadUrl, options6);
+                requestOptions.headers.Referer = "https://www.youtube.com/";
+                requestOptions.headers.Accept = "video/mp4";
+                const cached = await axios.get(zeemoMp4Result2.downloadUrl, requestOptions);
                 if (!cached.data) {
                   throw new Error("Download failed");
                 }

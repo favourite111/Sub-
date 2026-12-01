@@ -78,15 +78,15 @@ const options = {
   shinobu: "🗡️",
   handhold: "🤝",
 };
-const mapped = items.map((item) => ({
-  command: "anime" + item,
+const mapped = items.map((args) => ({
+  command: "anime" + args,
   category: "reactions",
-  description: "Send anime " + item + " GIF",
-  usage: ".anime" + item,
+  description: "Send anime " + args + " GIF",
+  usage: ".anime" + args,
   async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
     try {
-      const { data } = await axios.get("https://waifu.pics/api/sfw/" + item, {
+      const { data } = await axios.get("https://waifu.pics/api/sfw/" + args, {
         timeout: 10000,
       });
       const options2 = {
@@ -101,7 +101,7 @@ const mapped = items.map((item) => ({
           image: options2,
           caption:
             "🎌 *Anime " +
-            (item.charAt(0).toUpperCase() + item.slice(1)) +
+            (args.charAt(0).toUpperCase() + args.slice(1)) +
             "*\n\n> " +
             config.footer,
         },
@@ -121,18 +121,18 @@ const mapped = items.map((item) => ({
     }
   },
 }));
-const mapped2 = items2.map((item) => ({
-  command: item,
+const mapped2 = items2.map((args) => ({
+  command: args,
   category: "reactions",
-  description: "Send " + item + " anime reaction",
-  usage: "." + item,
+  description: "Send " + args + " anime reaction",
+  usage: "." + args,
   async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
     try {
-      const { data } = await axios.get("https://api.waifu.pics/sfw/" + item, {
+      const { data } = await axios.get("https://api.waifu.pics/sfw/" + args, {
         timeout: 10000,
       });
-      const text = options[item] || "🎌";
+      const text = options[args] || "🎌";
       const options2 = {
         url: data.url,
       };
@@ -146,7 +146,7 @@ const mapped2 = items2.map((item) => ({
           caption:
             text +
             " *" +
-            (item.charAt(0).toUpperCase() + item.slice(1)) +
+            (args.charAt(0).toUpperCase() + args.slice(1)) +
             "*\n\n> " +
             config.footer,
         },
@@ -166,7 +166,7 @@ const mapped2 = items2.map((item) => ({
     }
   },
 }));
-const options2 = {
+const sentMessage = {
   command: "waifu",
   aliases: ["randomwaifu"],
   category: "reactions",
@@ -232,4 +232,4 @@ const options3 = {
     await sock.sendMessage(chatId, content, sendOptions);
   },
 };
-module.exports = [...mapped, ...mapped2, options2, options3];
+module.exports = [...mapped, ...mapped2, sentMessage, options3];

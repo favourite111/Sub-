@@ -2,14 +2,14 @@
 const lightweightStore = require("../utils/lightweight_store.js");
 const isOwner = require("../utils/isOwner.js");
 const isAdmin = require("../utils/isAdmin.js");
-async function fn(arg, arg2, arg3) {
+async function fn(data, arg2, arg3) {
   try {
     const options = {
       enabled: true,
       action: arg3,
       type: arg2,
     };
-    await lightweightStore.saveSetting(arg, "antilink", options);
+    await lightweightStore.saveSetting(data, "antilink", options);
     return true;
   } catch (err) {
     console.error("Error setting antilink:", err);
@@ -18,16 +18,16 @@ async function fn(arg, arg2, arg3) {
 }
 async function fn2(arg, arg2) {
   try {
-    const getSetting = await lightweightStore.getSetting(arg, "antilink");
-    return getSetting || null;
+    const setting = await lightweightStore.getSetting(arg, "antilink");
+    return setting || null;
   } catch (err) {
     console.error("Error getting antilink:", err);
     return null;
   }
 }
-async function fn3(arg, arg2) {
+async function fn3(data, arg2) {
   try {
-    await lightweightStore.saveSetting(arg, "antilink", {
+    await lightweightStore.saveSetting(data, "antilink", {
       enabled: false,
       action: null,
       type: null,
@@ -38,18 +38,18 @@ async function fn3(arg, arg2) {
     return false;
   }
 }
-async function handleLinkDetection(sock, arg, key, arg2, split) {
+async function handleLinkDetection(sock, chatId, msg, arg2, senderId) {
   try {
-    const value = await fn2(arg, "on");
+    const value = await fn2(chatId, "on");
     if (!value?.enabled) {
       return;
     }
-    const isOwner2 = await isOwner(split, sock, arg);
+    const isOwner2 = await isOwner(senderId, sock, chatId);
     if (isOwner2) {
       return;
     }
     try {
-      const { isSenderAdmin } = await isAdmin(sock, arg, split);
+      const { isSenderAdmin } = await isAdmin(sock, chatId, senderId);
       if (isSenderAdmin) {
         return;
       }
@@ -79,13 +79,13 @@ async function handleLinkDetection(sock, arg, key, arg2, split) {
     if (!flag) {
       return;
     }
-    const id = key.key.id;
-    const split2 = key.key.participant || split;
+    const id = msg.key.id;
+    const split2 = msg.key.participant || senderId;
     if (text === "delete" || text === "kick") {
       try {
-        await sock.sendMessage(arg, {
+        await sock.sendMessage(chatId, {
           delete: {
-            remoteJid: arg,
+            remoteJid: chatId,
             fromMe: false,
             id,
             participant: split2,
@@ -96,26 +96,26 @@ async function handleLinkDetection(sock, arg, key, arg2, split) {
       }
     }
     if (text === "warn" || text === "delete") {
-      await sock.sendMessage(arg, {
+      await sock.sendMessage(chatId, {
         text:
           "⚠️ *Antilink Warning*\n\n@" +
-          split.split("@")[0] +
+          senderId.split("@")[0] +
           ", posting " +
           text2 +
           " links is not allowed!",
-        mentions: [split],
+        mentions: [senderId],
       });
     }
     if (text === "kick") {
       try {
-        await sock.groupParticipantsUpdate(arg, [split], "remove");
-        await sock.sendMessage(arg, {
-          text: "🚫 @" + split.split("@")[0] + " has been removed for posting " + text2 + " links.",
-          mentions: [split],
+        await sock.groupParticipantsUpdate(chatId, [senderId], "remove");
+        await sock.sendMessage(chatId, {
+          text: "🚫 @" + senderId.split("@")[0] + " has been removed for posting " + text2 + " links.",
+          mentions: [senderId],
         });
       } catch (err) {
         console.error("Failed to kick user:", err);
-        await sock.sendMessage(arg, {
+        await sock.sendMessage(chatId, {
           text: "⚠️ Failed to remove user. Make sure the bot is an admin.",
         });
       }
@@ -132,10 +132,10 @@ module.exports = {
   usage: ".antilink <on|off|set>",
   groupOnly: true,
   adminOnly: true,
-  async handler(sock, msg, length, extra) {
+  async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
-    const value = length[0]?.toLowerCase();
-    if (!value) {
+    const option = args[0]?.toLowerCase();
+    if (!option) {
       const value2 = await fn2(chatId, "on");
       const sendOptions = {
         quoted: msg,
@@ -153,7 +153,7 @@ module.exports = {
       );
       return;
     }
-    switch (value) {
+    switch (option) {
       case "on":
         const enabled = await fn2(chatId, "on");
         if (enabled?.enabled) {
@@ -194,7 +194,7 @@ module.exports = {
         );
         break;
       case "set":
-        if (length.length < 2) {
+        if (args.length < 2) {
           const sendOptions3 = {
             quoted: msg,
           };
@@ -207,7 +207,7 @@ module.exports = {
           );
           return;
         }
-        const lower = length[1].toLowerCase();
+        const lower = args[1].toLowerCase();
         if (!["delete", "kick", "warn"].includes(lower)) {
           const sendOptions3 = {
             quoted: msg,

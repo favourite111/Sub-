@@ -20,7 +20,7 @@ module.exports = {
         sendOptions,
       );
     }
-    const [item, item2, item3] = joined.split("|").map((item4) => item4.trim());
+    const [item, item2, item3] = joined.split("|").map((text) => text.trim());
     const quotedMessage = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
     const imageMessage = quotedMessage?.imageMessage;
     const sendOptions = {

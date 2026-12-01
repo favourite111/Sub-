@@ -67,13 +67,13 @@ module.exports = {
       } else if (quotedMessage[replace].fileName) {
         text2 = quotedMessage[replace].fileName.split(".").pop() || "bin";
       }
-      const joinedPath = path.join("./temp");
-      if (!fs.existsSync(joinedPath)) {
-        fs.mkdirSync(joinedPath, {
+      const dirPath = path.join("./temp");
+      if (!fs.existsSync(dirPath)) {
+        fs.mkdirSync(dirPath, {
           recursive: true,
         });
       }
-      const joinedPath2 = path.join(joinedPath, "litterbox_" + Date.now() + "." + text2);
+      const joinedPath2 = path.join(dirPath, "litterbox_" + Date.now() + "." + text2);
       fs.writeFileSync(joinedPath2, fromResult);
       const uploadToLitterboxResult = await uploadToLitterbox(joinedPath2, value);
       const sendOptions2 = {

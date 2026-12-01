@@ -6,9 +6,9 @@ module.exports = {
   category: "general",
   description: "Get session id for SubZero MD",
   usage: ".pair 263xxz",
-  async handler(sock, quoted, args, arg) {
-    const { chatId } = arg;
-    const options = {
+  async handler(sock, quoted, args, extra) {
+    const { chatId } = extra;
+    const newsletterInfo = {
       newsletterJid: "120363404082008434@newsletter",
       newsletterName: "SUBZERO MD",
       serverMessageId: -1,
@@ -16,7 +16,7 @@ module.exports = {
     const options2 = {
       forwardingScore: 1,
       isForwarded: true,
-      forwardedNewsletterMessageInfo: options,
+      forwardedNewsletterMessageInfo: newsletterInfo,
     };
     const options22 = options2;
     const trimmed = args.join("").trim();
@@ -30,8 +30,8 @@ module.exports = {
       };
       return await sock.sendMessage(chatId, content, sendOptions);
     }
-    const replaced = trimmed.replace(/[^0-9]/g, "");
-    if (replaced.length < 10 || replaced.length > 15) {
+    const cleanNumber = trimmed.replace(/[^0-9]/g, "");
+    if (cleanNumber.length < 10 || cleanNumber.length > 15) {
       const content = {
         text: "❌ *Invalid Format*\nPlease provide the number with country code but without + or spaces.",
         contextInfo: options22,
@@ -51,7 +51,7 @@ module.exports = {
     await sock.sendMessage(chatId, content, sendOptions);
     try {
       const cached = await axios.get(
-        "https://sessions.subzero.gleeze.com/pair?number=" + replaced,
+        "https://sessions.subzero.gleeze.com/pair?number=" + cleanNumber,
         {
           timeout: 60000,
         },

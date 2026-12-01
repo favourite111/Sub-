@@ -13,7 +13,7 @@ module.exports = {
   async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
     const remoteJid = msg.key.participant || msg.key.remoteJid;
-    const value = remoteJid.split("@")[0];
+    const number = remoteJid.split("@")[0];
     const endsWith = chatId.endsWith("@g.us");
     const text4 = msg.pushName || "Unknown";
     const trimmed = args.join(" ").trim();
@@ -44,7 +44,7 @@ module.exports = {
           value2 = groupMetadataResult.subject || "Group Chat";
         } catch {}
       }
-      const value3 = new Date().toLocaleString("en-US", {
+      const date = new Date().toLocaleString("en-US", {
         timeZone: process.env.TIMEZONE || "Africa/Harare",
         hour12: true,
         hour: "2-digit",
@@ -56,7 +56,7 @@ module.exports = {
       });
       const caption =
         "╭━━━〔 *🚨 NEW REPORT* 〕━━━┈\n┃\n┃ 📬 *Report from SubZero User*\n┃\n┣━━━〔 *👤 USER INFO* 〕━━━┈\n┃\n┃ • *Number:* @" +
-        value +
+        number +
         "\n┃ • *Name:* " +
         text4 +
         "\n┃ • *Chat:* " +
@@ -66,14 +66,14 @@ module.exports = {
         "\n┃\n┣━━━〔 *📝 REPORT MESSAGE* 〕━━━┈\n┃\n┃ " +
         trimmed +
         "\n┃\n┣━━━〔 *📅 TIMESTAMP* 〕━━━┈\n┃\n┃ • " +
-        value3 +
+        date +
         "\n┃\n╰━━━━━━━━━━━━━━━━━━━━━━━━━━━┈\n> " +
         footer;
       const text5 = text3 + "@s.whatsapp.net";
       const options2 = {
         url: text2,
       };
-      const options3 = {
+      const newsletterInfo = {
         image: options2,
         caption,
         mentions: [remoteJid],
@@ -87,7 +87,7 @@ module.exports = {
           },
         },
       };
-      await sock.sendMessage(text5, options3);
+      await sock.sendMessage(text5, newsletterInfo);
       const caption2 =
         '╭━━━〔 *📬 REPORT SENT* 〕━━━┈\n┃\n┃ ✅ *Your report has been sent!*\n┃\n┣━━━〔 *📝 REPORT SUMMARY* 〕━━━┈\n┃\n┃ "' +
         trimmed.substring(0, 100) +

@@ -8,8 +8,8 @@ module.exports = {
   usage: ".getpage <url>",
   async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
-    const arg = args[0];
-    if (!arg || !arg.startsWith("http")) {
+    const option = args[0];
+    if (!option || !option.startsWith("http")) {
       const sendOptions = {
         quoted: msg,
       };
@@ -25,14 +25,14 @@ module.exports = {
       await sock.sendMessage(chatId, {
         text: "🌐 *Fetching source code...*",
       });
-      const cached = await axios.get(arg);
+      const cached = await axios.get(option);
       const data = cached.data;
       const fromResult = Buffer.from(data, "utf-8");
       const options = {
         document: fromResult,
         mimetype: "text/html",
         fileName: "source.html",
-        caption: "*Source code for:* " + arg,
+        caption: "*Source code for:* " + option,
       };
       const sendOptions = {
         quoted: msg,

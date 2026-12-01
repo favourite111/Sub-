@@ -8,16 +8,16 @@ function fn(arg) {
   const test = /(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(\/[^\s]*)?/i;
   return test.test(arg);
 }
-async function sendHelper(arg, sock) {
-  const chatId = arg.key.remoteJid;
+async function sendHelper(msg, sock) {
+  const chatId = msg.key.remoteJid;
   if (!isJidGroup(chatId)) {
     return;
   }
-  const text = arg.message?.conversation || arg.message?.extendedTextMessage?.text || "";
+  const text = msg.message?.conversation || msg.message?.extendedTextMessage?.text || "";
   if (!text || typeof text !== "string") {
     return;
   }
-  const participant = arg.key.participant;
+  const participant = msg.key.participant;
   if (!participant) {
     return;
   }
@@ -41,7 +41,7 @@ async function sendHelper(arg, sock) {
   const action = getAntilinkResult.action;
   try {
     const options = {
-      delete: arg.key,
+      delete: msg.key,
     };
     await sock.sendMessage(chatId, options);
     switch (action) {

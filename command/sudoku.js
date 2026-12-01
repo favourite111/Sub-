@@ -9,10 +9,10 @@ module.exports = {
   category: "utility",
   description: "Generate Sudoku puzzles or solve them",
   usage: ".sudoku generate [easy|medium|hard]\n.sudoku solve <81 digits, 0 for empty>",
-  async handler(sock, quoted, length, arg) {
-    const { chatId, channelInfo } = arg;
-    const joinedPath = path.join(process.cwd(), "utils", "sudoku.py");
-    if (!length.length || length[0] === "help") {
+  async handler(sock, quoted, args, extra) {
+    const { chatId, channelInfo } = extra;
+    const filePath = path.join(process.cwd(), "utils", "sudoku.py");
+    if (!args.length || args[0] === "help") {
       const sendOptions = {
         quoted,
       };
@@ -25,9 +25,9 @@ module.exports = {
         sendOptions,
       );
     }
-    const lower = length[0].toLowerCase();
+    const lower = args[0].toLowerCase();
     if (lower === "generate") {
-      const lower2 = (length[1] || "medium").toLowerCase();
+      const lower2 = (args[1] || "medium").toLowerCase();
       if (!["easy", "medium", "hard"].includes(lower2)) {
         const content = {
           text: "❌ Invalid difficulty. Use: `easy`, `medium`, or `hard`",
@@ -48,7 +48,7 @@ module.exports = {
       await sock.sendMessage(chatId, content, sendOptions);
       try {
         const { stdout } = await promisifyResult(
-          'python3 "' + joinedPath + '" generate ' + lower2,
+          'python3 "' + filePath + '" generate ' + lower2,
           {
             timeout: 30000,
           },
@@ -100,7 +100,7 @@ module.exports = {
         await sock.sendMessage(chatId, content2, sendOptions2);
       }
     } else if (lower === "solve") {
-      const length2 = length[1]?.trim();
+      const length2 = args[1]?.trim();
       if (!length2) {
         const content = {
           text: "❌ Provide a puzzle code (81 digits, 0 = empty)\n\nExample:\n`.sudoku solve 530070000600195000...`",
@@ -130,7 +130,7 @@ module.exports = {
       };
       await sock.sendMessage(chatId, content, sendOptions);
       try {
-        const { stdout } = await promisifyResult('python3 "' + joinedPath + '" solve ' + length2, {
+        const { stdout } = await promisifyResult('python3 "' + filePath + '" solve ' + length2, {
           timeout: 30000,
         });
         const parsed = JSON.parse(stdout.trim());

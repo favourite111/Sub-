@@ -7,12 +7,12 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
 const dataFileResult = dataFile("sticker_commands.json");
-async function fileHelper() {
-  if (flag) {
-    const getSetting = await lightweightStore.getSetting("global", "stickerCommands");
-    return getSetting || {};
+async function ensureDataFile() {
+  if (useDatabase) {
+    const setting = await lightweightStore.getSetting("global", "stickerCommands");
+    return setting || {};
   } else {
     try {
       const dirnameResult = path.dirname(dataFileResult);
@@ -31,9 +31,9 @@ async function fileHelper() {
     }
   }
 }
-async function fileHelper2(arg) {
-  if (flag) {
-    await lightweightStore.saveSetting("global", "stickerCommands", arg);
+async function fileHelper2(data) {
+  if (useDatabase) {
+    await lightweightStore.saveSetting("global", "stickerCommands", data);
   } else {
     const dirnameResult = path.dirname(dataFileResult);
     if (!fs.existsSync(dirnameResult)) {
@@ -41,7 +41,7 @@ async function fileHelper2(arg) {
         recursive: true,
       });
     }
-    fs.writeFileSync(dataFileResult, JSON.stringify(arg, null, 2));
+    fs.writeFileSync(dataFileResult, JSON.stringify(data, null, 2));
   }
 }
 module.exports = {
@@ -51,8 +51,8 @@ module.exports = {
   description: "Set a sticker command",
   usage: ".setcmd <text>",
   ownerOnly: true,
-  async handler(sock, message, args, arg) {
-    const { chatId, senderId } = arg;
+  async handler(sock, message, args, extra) {
+    const { chatId, senderId } = extra;
     if (!message.message?.extendedTextMessage?.contextInfo?.quotedMessage) {
       const sendOptions = {
         quoted: message,
@@ -104,9 +104,9 @@ module.exports = {
         sendOptions,
       );
     }
-    const value = await fileHelper();
-    const text = Buffer.from(fileSha256).toString("base64");
-    if (value[text] && value[text].locked) {
+    const value = await ensureDataFile();
+    const buffer = Buffer.from(fileSha256).toString("base64");
+    if (value[buffer] && value[buffer].locked) {
       const sendOptions = {
         quoted: message,
       };
@@ -118,7 +118,7 @@ module.exports = {
         sendOptions,
       );
     }
-    value[text] = {
+    value[buffer] = {
       text: joined,
       mentionedJid: message.message?.extendedTextMessage?.contextInfo?.mentionedJid || [],
       creator: senderId,

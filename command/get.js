@@ -7,15 +7,15 @@ const config = require("../config.js");
 const footer = config.footer;
 const text = "https://i.postimg.cc/XNTmcqZ3/subzero-menu.png";
 const callback = () => {
-  const joinedPath = path.join(process.cwd(), "temp");
-  if (!fs.existsSync(joinedPath)) {
-    fs.mkdirSync(joinedPath, {
+  const dirPath = path.join(process.cwd(), "temp");
+  if (!fs.existsSync(dirPath)) {
+    fs.mkdirSync(dirPath, {
       recursive: true,
     });
   }
-  return joinedPath;
+  return dirPath;
 };
-const callback2 = (arg, extension) => {
+const picked = (arg, extension) => {
   const now = Date.now();
   const substringResult = Math.random().toString(36).substring(2, 8);
   return arg + "_" + now + "_" + substringResult + "." + extension;
@@ -44,7 +44,7 @@ const callback4 = (arg, arg2, arg3) => {
       }
     }
   } catch (err) {}
-  return callback2("file", arg3);
+  return picked("file", arg3);
 };
 module.exports = {
   command: "fetch",
@@ -244,7 +244,7 @@ module.exports = {
             audio: fromResult,
             mimetype: text2,
             ptt: text2.includes("ogg") || text2.includes("opus"),
-            fileName: callback2("audio", text3),
+            fileName: picked("audio", text3),
             contextInfo: {
               externalAdReply: {
                 title: "🌐 FETCH - AUDIO",
@@ -279,16 +279,16 @@ module.exports = {
             sendOptions2,
           );
         } else {
-          const callback2Result = callback2("text", "txt");
-          const joinedPath = path.join(callbackResult, callback2Result);
-          fs.writeFileSync(joinedPath, text4);
+          const callback2Result = picked("text", "txt");
+          const dirPath = path.join(callbackResult, callback2Result);
+          fs.writeFileSync(dirPath, text4);
           const sendOptions2 = {
             quoted: msg,
           };
           await sock.sendMessage(
             chatId,
             {
-              document: fs.readFileSync(joinedPath),
+              document: fs.readFileSync(dirPath),
               mimetype: "text/plain",
               fileName: "fetched_content.txt",
               caption:
@@ -311,12 +311,12 @@ module.exports = {
             },
             sendOptions2,
           );
-          fs.unlinkSync(joinedPath);
+          fs.unlinkSync(dirPath);
         }
       } else {
-        const callback2Result = callback2("file", text3);
-        const joinedPath = path.join(callbackResult, callback2Result);
-        fs.writeFileSync(joinedPath, fromResult);
+        const callback2Result = picked("file", text3);
+        const dirPath = path.join(callbackResult, callback2Result);
+        fs.writeFileSync(dirPath, fromResult);
         const callback4Result = callback4(trimmed, text2, text3);
         const sendOptions2 = {
           quoted: msg,
@@ -324,7 +324,7 @@ module.exports = {
         await sock.sendMessage(
           chatId,
           {
-            document: fs.readFileSync(joinedPath),
+            document: fs.readFileSync(dirPath),
             mimetype: text2,
             fileName: callback4Result,
             caption:
@@ -348,7 +348,7 @@ module.exports = {
           },
           sendOptions2,
         );
-        fs.unlinkSync(joinedPath);
+        fs.unlinkSync(dirPath);
       }
       const content3 = {
         text: "✅",

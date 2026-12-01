@@ -9,9 +9,9 @@ module.exports = {
   ownerOnly: true,
   async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
-    const value = args[0]?.toLowerCase();
+    const option = args[0]?.toLowerCase();
     const isButtonMode2 = await isButtonMode();
-    if (!value || value === "status") {
+    if (!option || option === "status") {
       const sendOptions = {
         quoted: msg,
       };
@@ -26,7 +26,7 @@ module.exports = {
         sendOptions,
       );
     }
-    if (value === "on") {
+    if (option === "on") {
       await setButtonMode(true);
       const sendOptions = {
         quoted: msg,
@@ -39,7 +39,7 @@ module.exports = {
         sendOptions,
       );
     }
-    if (value === "off") {
+    if (option === "off") {
       await setButtonMode(false);
       const sendOptions = {
         quoted: msg,

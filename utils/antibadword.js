@@ -5,12 +5,12 @@ const { dataFile } = require("./paths.js");
 const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!process.env.DATABASE_URL;
-async function fileHelper(arg) {
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!process.env.DATABASE_URL;
+async function loadData(arg) {
   try {
-    if (flag) {
-      const getSetting = await lightweightStore.getSetting(arg, "antibadword");
-      return getSetting || {};
+    if (useDatabase) {
+      const setting = await lightweightStore.getSetting(arg, "antibadword");
+      return setting || {};
     } else {
       const dataFileResult = dataFile("userGroupData.json");
       if (!fs.existsSync(dataFileResult)) {
@@ -24,14 +24,14 @@ async function fileHelper(arg) {
     return {};
   }
 }
-async function setAntiBadword(arg, arg2, arg3) {
+async function setAntiBadword(data, arg2, arg3) {
   try {
     const options = {
       enabled: true,
       action: arg3,
       type: arg2,
     };
-    await lightweightStore.saveSetting(arg, "antibadword", options);
+    await lightweightStore.saveSetting(data, "antibadword", options);
     return true;
   } catch (err) {
     console.error("Error setting antibadword:", err);
@@ -40,16 +40,16 @@ async function setAntiBadword(arg, arg2, arg3) {
 }
 async function getAntiBadword(arg, arg2) {
   try {
-    const getSetting = await lightweightStore.getSetting(arg, "antibadword");
-    return getSetting || null;
+    const setting = await lightweightStore.getSetting(arg, "antibadword");
+    return setting || null;
   } catch (err) {
     console.error("Error getting antibadword:", err);
     return null;
   }
 }
-async function removeAntiBadword(arg) {
+async function removeAntiBadword(data) {
   try {
-    await lightweightStore.saveSetting(arg, "antibadword", {
+    await lightweightStore.saveSetting(data, "antibadword", {
       enabled: false,
       action: null,
       type: null,
@@ -60,28 +60,28 @@ async function removeAntiBadword(arg) {
     return false;
   }
 }
-async function incrementWarningCount(arg, arg2) {
+async function incrementWarningCount(data, arg2) {
   try {
     const text = "antibadword_warnings";
-    const options = (await lightweightStore.getSetting(arg, text)) || {};
-    if (!options[arg2]) {
-      options[arg2] = 0;
+    const setting = (await lightweightStore.getSetting(data, text)) || {};
+    if (!setting[arg2]) {
+      setting[arg2] = 0;
     }
-    options[arg2]++;
-    await lightweightStore.saveSetting(arg, text, options);
-    return options[arg2];
+    setting[arg2]++;
+    await lightweightStore.saveSetting(data, text, setting);
+    return setting[arg2];
   } catch (err) {
     console.error("Error incrementing warning count:", err);
     return 0;
   }
 }
-async function resetWarningCount(arg, arg2) {
+async function resetWarningCount(data, arg2) {
   try {
     const text = "antibadword_warnings";
-    const options = (await lightweightStore.getSetting(arg, text)) || {};
-    if (options[arg2]) {
-      delete options[arg2];
-      await lightweightStore.saveSetting(arg, text, options);
+    const setting = (await lightweightStore.getSetting(data, text)) || {};
+    if (setting[arg2]) {
+      delete setting[arg2];
+      await lightweightStore.saveSetting(data, text, setting);
     }
     return true;
   } catch (err) {
@@ -89,106 +89,106 @@ async function resetWarningCount(arg, arg2) {
     return false;
   }
 }
-async function handleAntiBadwordCommand(sock, arg, quoted, arg2) {
-  if (!arg2) {
+async function handleAntiBadwordCommand(sock, chatId, quoted, senderId) {
+  if (!senderId) {
     const content = {
       text:
         "*ANTIBADWORD SETUP*\n\n*.antibadword on*\nTurn on antibadword\n\n*.antibadword set <action>*\nSet action: delete/kick/warn\n\n*.antibadword off*\nDisables antibadword in this group\n\nStorage: " +
-        (flag ? "Database" : "File System"),
+        (useDatabase ? "Database" : "File System"),
     };
     const sendOptions = {
       quoted,
     };
-    return sock.sendMessage(arg, content, sendOptions);
+    return sock.sendMessage(chatId, content, sendOptions);
   }
-  if (arg2 === "on") {
-    const getAntiBadwordResult = await getAntiBadword(arg, "on");
+  if (senderId === "on") {
+    const getAntiBadwordResult = await getAntiBadword(chatId, "on");
     if (getAntiBadwordResult?.enabled) {
-      return sock.sendMessage(arg, {
+      return sock.sendMessage(chatId, {
         text: "*AntiBadword is already enabled for this group*",
       });
     }
-    await setAntiBadword(arg, "on", "delete");
+    await setAntiBadword(chatId, "on", "delete");
     const sendOptions = {
       quoted,
     };
     return sock.sendMessage(
-      arg,
+      chatId,
       {
         text: "*AntiBadword has been enabled. Use .antibadword set <action> to customize action*",
       },
       sendOptions,
     );
   }
-  if (arg2 === "off") {
-    const getAntiBadwordResult = await getAntiBadword(arg, "on");
+  if (senderId === "off") {
+    const getAntiBadwordResult = await getAntiBadword(chatId, "on");
     if (!getAntiBadwordResult?.enabled) {
       const sendOptions = {
         quoted,
       };
       return sock.sendMessage(
-        arg,
+        chatId,
         {
           text: "*AntiBadword is already disabled for this group*",
         },
         sendOptions,
       );
     }
-    await removeAntiBadword(arg);
+    await removeAntiBadword(chatId);
     const sendOptions = {
       quoted,
     };
     return sock.sendMessage(
-      arg,
+      chatId,
       {
         text: "*AntiBadword has been disabled for this group*",
       },
       sendOptions,
     );
   }
-  if (arg2.startsWith("set")) {
-    const search = arg2.split(" ")[1];
+  if (senderId.startsWith("set")) {
+    const search = senderId.split(" ")[1];
     if (!search || !["delete", "kick", "warn"].includes(search)) {
       const sendOptions = {
         quoted,
       };
       return sock.sendMessage(
-        arg,
+        chatId,
         {
           text: "*Invalid action. Choose: delete, kick, or warn*",
         },
         sendOptions,
       );
     }
-    await setAntiBadword(arg, "on", search);
+    await setAntiBadword(chatId, "on", search);
     const content = {
       text: "*AntiBadword action set to: " + search + "*",
     };
     const sendOptions = {
       quoted,
     };
-    return sock.sendMessage(arg, content, sendOptions);
+    return sock.sendMessage(chatId, content, sendOptions);
   }
   const sendOptions = {
     quoted,
   };
   return sock.sendMessage(
-    arg,
+    chatId,
     {
       text: "*Invalid command. Use .antibadword to see usage*",
     },
     sendOptions,
   );
 }
-async function handleBadwordDetection(sock, endsWith, key, toLowerCase, split) {
-  const enabled = await fileHelper(endsWith);
+async function handleBadwordDetection(sock, endsWith, msg, toLowerCase, senderId) {
+  const enabled = await loadData(endsWith);
   if (!enabled.enabled) {
     return;
   }
   if (!endsWith.endsWith("@g.us")) {
     return;
   }
-  if (key.key.fromMe) {
+  if (msg.key.fromMe) {
     return;
   }
   const getAntiBadwordResult = await getAntiBadword(endsWith, "on");
@@ -380,18 +380,18 @@ async function handleBadwordDetection(sock, endsWith, key, toLowerCase, split) {
     return;
   }
   const groupMetadataResult = await sock.groupMetadata(endsWith);
-  const text = sock.user.id.split(":")[0] + "@s.whatsapp.net";
-  const found = groupMetadataResult.participants.find((item) => item.id === text);
+  const botJid = sock.user.id.split(":")[0] + "@s.whatsapp.net";
+  const found = groupMetadataResult.participants.find((item) => item.id === botJid);
   if (!found?.admin) {
     return;
   }
-  const found2 = groupMetadataResult.participants.find((item) => item.id === split);
+  const found2 = groupMetadataResult.participants.find((item) => item.id === senderId);
   if (found2?.admin) {
     return;
   }
   try {
     const options = {
-      delete: key.key,
+      delete: msg.key,
     };
     await sock.sendMessage(endsWith, options);
   } catch (err) {
@@ -401,30 +401,30 @@ async function handleBadwordDetection(sock, endsWith, key, toLowerCase, split) {
   switch (getAntiBadwordResult.action) {
     case "delete":
       await sock.sendMessage(endsWith, {
-        text: "*@" + split.split("@")[0] + " bad words are not allowed here*",
-        mentions: [split],
+        text: "*@" + senderId.split("@")[0] + " bad words are not allowed here*",
+        mentions: [senderId],
       });
       break;
     case "kick":
       try {
-        await sock.groupParticipantsUpdate(endsWith, [split], "remove");
+        await sock.groupParticipantsUpdate(endsWith, [senderId], "remove");
         await sock.sendMessage(endsWith, {
-          text: "*@" + split.split("@")[0] + " has been kicked for using bad words*",
-          mentions: [split],
+          text: "*@" + senderId.split("@")[0] + " has been kicked for using bad words*",
+          mentions: [senderId],
         });
       } catch (err) {
         console.error("Error kicking user:", err);
       }
       break;
     case "warn": {
-      const incrementWarningCountResult = await incrementWarningCount(endsWith, split);
+      const incrementWarningCountResult = await incrementWarningCount(endsWith, senderId);
       if (incrementWarningCountResult >= 3) {
         try {
-          await sock.groupParticipantsUpdate(endsWith, [split], "remove");
-          await resetWarningCount(endsWith, split);
+          await sock.groupParticipantsUpdate(endsWith, [senderId], "remove");
+          await resetWarningCount(endsWith, senderId);
           await sock.sendMessage(endsWith, {
-            text: "*@" + split.split("@")[0] + " has been kicked after 3 warnings*",
-            mentions: [split],
+            text: "*@" + senderId.split("@")[0] + " has been kicked after 3 warnings*",
+            mentions: [senderId],
           });
         } catch (err) {
           console.error("Error kicking user after warnings:", err);
@@ -433,11 +433,11 @@ async function handleBadwordDetection(sock, endsWith, key, toLowerCase, split) {
         await sock.sendMessage(endsWith, {
           text:
             "*@" +
-            split.split("@")[0] +
+            senderId.split("@")[0] +
             " warning " +
             incrementWarningCountResult +
             "/3 for using bad words*",
-          mentions: [split],
+          mentions: [senderId],
         });
       }
       break;

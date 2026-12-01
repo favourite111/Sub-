@@ -23,8 +23,8 @@ module.exports = {
         );
       }
       const joined = join(process.cwd(), "command");
-      const filtered = readdirSync(joined).filter((item) => item.endsWith(".js"));
-      const mapped = filtered.map((item) => item.replace(".js", ""));
+      const filtered = readdirSync(joined).filter((senderId) => senderId.endsWith(".js"));
+      const mapped = filtered.map((senderId) => senderId.replace(".js", ""));
       if (!mapped.includes(args[0])) {
         const sendOptions = {
           quoted: msg,

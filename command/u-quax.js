@@ -74,13 +74,13 @@ module.exports = {
       } else if (value[found].fileName) {
         text = value[found].fileName.split(".").pop() || "bin";
       }
-      const joinedPath = path.join("./temp");
-      if (!fs.existsSync(joinedPath)) {
-        fs.mkdirSync(joinedPath, {
+      const dirPath = path.join("./temp");
+      if (!fs.existsSync(dirPath)) {
+        fs.mkdirSync(dirPath, {
           recursive: true,
         });
       }
-      const joinedPath2 = path.join(joinedPath, "quax_" + Date.now() + "." + text);
+      const joinedPath2 = path.join(dirPath, "quax_" + Date.now() + "." + text);
       fs.writeFileSync(joinedPath2, fromResult);
       const uploadToQuaxResult = await uploadToQuax(joinedPath2);
       const content = {

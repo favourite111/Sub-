@@ -15,10 +15,10 @@ module.exports = {
       "https://tinyurl.com/gdd05",
       "https://tinyurl.com/gdd006",
     ];
-    const value = items[Math.floor(Math.random() * items.length)];
+    const picked = items[Math.floor(Math.random() * items.length)];
     try {
       const options = {
-        url: value,
+        url: picked,
       };
       const options2 = {
         sticker: options,
@@ -30,7 +30,7 @@ module.exports = {
     } catch (err) {
       console.error("Dice Plugin Error:", err);
       const options = {
-        url: value,
+        url: picked,
       };
       const options2 = {
         image: options,

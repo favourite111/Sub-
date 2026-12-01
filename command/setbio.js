@@ -22,7 +22,7 @@ async function timeHelper() {
         });
         const filtered = cached.data
           .split("\n")
-          .map((item) => item.trim())
+          .map((text) => text.trim())
           .filter((item) => item.length > 10);
         items3.push(...filtered);
       } catch (err) {}
@@ -58,15 +58,15 @@ function mathHelper(length) {
 }
 async function fn(updateProfileStatus) {
   try {
-    const getSettingResult = await lightweightStore.getSetting("global", "autoBio");
-    if (!getSettingResult?.enabled) {
+    const setting = await lightweightStore.getSetting("global", "autoBio");
+    if (!setting?.enabled) {
       return;
     }
     const value = await timeHelper();
     const value2 = mathHelper(value);
     let value3;
-    if (getSettingResult.customBio) {
-      value3 = getSettingResult.customBio.replace("{quote}", value2);
+    if (setting.customBio) {
+      value3 = setting.customBio.replace("{quote}", value2);
     } else {
       value3 = value2 + "\n\n💎 SubZero MD";
     }
@@ -102,13 +102,13 @@ module.exports = {
   ownerOnly: true,
   async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
-    const value2 = args[0]?.toLowerCase();
+    const option = args[0]?.toLowerCase();
     try {
-      const options = (await lightweightStore.getSetting("global", "autoBio")) || {
+      const setting = (await lightweightStore.getSetting("global", "autoBio")) || {
         enabled: false,
         customBio: null,
       };
-      if (!value2) {
+      if (!option) {
         const length = await timeHelper();
         const sendOptions = {
           quoted: msg,
@@ -118,17 +118,17 @@ module.exports = {
           {
             text:
               "*📝 AUTO BIO SETTINGS*\n\n" +
-              ("*Status:* " + (options.enabled ? "✅ Enabled" : "❌ Disabled") + "\n") +
-              ("*Custom Bio:* " + (options.customBio ? "Set" : "Default") + "\n") +
+              ("*Status:* " + (setting.enabled ? "✅ Enabled" : "❌ Disabled") + "\n") +
+              ("*Custom Bio:* " + (setting.customBio ? "Set" : "Default") + "\n") +
               ("*Quotes Loaded:* " + length.length + "\n") +
               "*Update Interval:* Every 10 minute\n\n*Commands:*\n• `.setbio on` - Enable auto bio\n• `.setbio off` - Disable auto bio\n• `.setbio set <text>` - Set custom bio\n• `.setbio reset` - Reset to default bio\n• `.setbio preview` - Preview random quote\n\n*Default Bio:*\n{quote}\n💎 SubZero MD\n\n" +
-              ("*Custom Bio:*\n" + (options.customBio || "Not set") + "\n\n") +
+              ("*Custom Bio:*\n" + (setting.customBio || "Not set") + "\n\n") +
               "*Note:* Use `{quote}` in custom bio to insert random quotes.\n\n*Sources:*\n• Famous Quotes\n• Motivational Quotes\n• Pickup Lines",
           },
           sendOptions,
         );
       }
-      if (value2 === "preview") {
+      if (option === "preview") {
         const value3 = await timeHelper();
         const value4 = mathHelper(value3);
         const content = {
@@ -142,8 +142,8 @@ module.exports = {
         };
         return await sock.sendMessage(chatId, content, sendOptions);
       }
-      if (value2 === "on") {
-        if (options.enabled) {
+      if (option === "on") {
+        if (setting.enabled) {
           const sendOptions = {
             quoted: msg,
           };
@@ -155,8 +155,8 @@ module.exports = {
             sendOptions,
           );
         }
-        options.enabled = true;
-        await lightweightStore.saveSetting("global", "autoBio", options);
+        setting.enabled = true;
+        await lightweightStore.saveSetting("global", "autoBio", setting);
         startAutoBio(sock);
         const sendOptions = {
           quoted: msg,
@@ -169,8 +169,8 @@ module.exports = {
           sendOptions,
         );
       }
-      if (value2 === "off") {
-        if (!options.enabled) {
+      if (option === "off") {
+        if (!setting.enabled) {
           const sendOptions = {
             quoted: msg,
           };
@@ -182,8 +182,8 @@ module.exports = {
             sendOptions,
           );
         }
-        options.enabled = false;
-        await lightweightStore.saveSetting("global", "autoBio", options);
+        setting.enabled = false;
+        await lightweightStore.saveSetting("global", "autoBio", setting);
         fn2();
         const sendOptions = {
           quoted: msg,
@@ -196,7 +196,7 @@ module.exports = {
           sendOptions,
         );
       }
-      if (value2 === "set") {
+      if (option === "set") {
         let value3 = null;
         const quotedMessage = msg.message?.extendedTextMessage?.contextInfo?.quotedMessage;
         if (quotedMessage) {
@@ -216,9 +216,9 @@ module.exports = {
             sendOptions,
           );
         }
-        options.customBio = value3;
-        await lightweightStore.saveSetting("global", "autoBio", options);
-        if (options.enabled) {
+        setting.customBio = value3;
+        await lightweightStore.saveSetting("global", "autoBio", setting);
+        if (setting.enabled) {
           await fn(sock);
         }
         const content = {
@@ -226,7 +226,7 @@ module.exports = {
             "✅ *Custom bio set!*\n\n*Your bio:*\n" +
             value3 +
             "\n\n" +
-            (options.enabled
+            (setting.enabled
               ? "✅ Auto bio is enabled - Bio updated!"
               : "⚠️ Auto bio is disabled - Use `.setbio on` to enable"),
         };
@@ -235,10 +235,10 @@ module.exports = {
         };
         return await sock.sendMessage(chatId, content, sendOptions);
       }
-      if (value2 === "reset") {
-        options.customBio = null;
-        await lightweightStore.saveSetting("global", "autoBio", options);
-        if (options.enabled) {
+      if (option === "reset") {
+        setting.customBio = null;
+        await lightweightStore.saveSetting("global", "autoBio", setting);
+        if (setting.enabled) {
           await fn(sock);
         }
         const sendOptions = {

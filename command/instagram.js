@@ -2,7 +2,7 @@
 const { igdl } = require("ruhend-scraper");
 const config = require("../config.js");
 const { sendButtons } = require("../utils/buttons.js");
-const set = new Set();
+const seen = new Set();
 function listHelper(filter = []) {
   const set2 = new Set();
   return filter.filter((item) => {
@@ -24,11 +24,11 @@ module.exports = {
     const text =
       args.join(" ") || msg.message?.conversation || msg.message?.extendedTextMessage?.text;
     try {
-      if (set.has(msg.key.id)) {
+      if (seen.has(msg.key.id)) {
         return;
       }
-      set.add(msg.key.id);
-      setTimeout(() => set.delete(msg.key.id), 300000);
+      seen.add(msg.key.id);
+      setTimeout(() => seen.delete(msg.key.id), 300000);
       if (!text) {
         const sendOptions = {
           quoted: msg,

@@ -8,8 +8,8 @@ module.exports = {
   category: "stickers",
   description: "Change sticker pack name",
   usage: ".take <packname> (reply to sticker)",
-  async handler(sock, message, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, message, args, extra) {
+    const { chatId, channelInfo } = extra;
     try {
       const quotedMessage = message.message?.extendedTextMessage?.contextInfo?.quotedMessage;
       if (!quotedMessage?.stickerMessage) {
@@ -33,13 +33,13 @@ module.exports = {
           logger: console,
           reuploadRequest: sock.updateMediaMessage,
         };
-        const downloadMediaMessageResult = await downloadMediaMessage(
+        const mediaBuffer = await downloadMediaMessage(
           pollMessage,
           "buffer",
           {},
           options,
         );
-        if (!downloadMediaMessageResult) {
+        if (!mediaBuffer) {
           const content = {
             text: "❌ Failed to download sticker",
             ...channelInfo,
@@ -51,7 +51,7 @@ module.exports = {
           return;
         }
         const value = new node_webpmux.Image();
-        await value.load(downloadMediaMessageResult);
+        await value.load(mediaBuffer);
         const options2 = {
           "sticker-pack-id": crypto.randomBytes(32).toString("hex"),
           "sticker-pack-name": text,

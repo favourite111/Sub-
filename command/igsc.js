@@ -8,23 +8,23 @@ const path = require("path");
 const node_webpmux = require("node-webpmux");
 const crypto = require("crypto");
 const { stickercropFromBuffer } = require("./stickercrop.js");
-async function fileHelper(length, arg, arg2) {
-  const joinedPath = path.join(process.cwd(), "temp");
-  if (!fs.existsSync(joinedPath)) {
-    fs.mkdirSync(joinedPath, {
+async function ensureDataFile(data, arg, arg2) {
+  const dirPath = path.join(process.cwd(), "temp");
+  if (!fs.existsSync(dirPath)) {
+    fs.mkdirSync(dirPath, {
       recursive: true,
     });
   }
   const joinedPath2 = path.join(
-    joinedPath,
+    dirPath,
     "igs_" + Date.now() + "_" + Math.random().toString(36).slice(2),
   );
   const value = arg ? joinedPath2 + ".mp4" : joinedPath2 + ".jpg";
   const joinedPath3 = path.join(
-    joinedPath,
+    dirPath,
     "igs_out_" + Date.now() + "_" + Math.random().toString(36).slice(2) + ".webp",
   );
-  fs.writeFileSync(value, length);
+  fs.writeFileSync(value, data);
   const callback = (filePath) => {
     if (!filePath) {
       return;
@@ -40,7 +40,7 @@ async function fileHelper(length, arg, arg2) {
     "scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=#00000000";
   let command;
   if (arg) {
-    const value2 = length.length > 5242880;
+    const value2 = data.length > 5242880;
     if (arg2) {
       command = value2
         ? 'ffmpeg -y -i "' +
@@ -101,16 +101,16 @@ async function fileHelper(length, arg, arg2) {
 }
 async function fn(arg) {
   try {
-    const options = {
+    const requestOptions = {
       responseType: "arraybuffer",
       headers: {},
       timeout: 30000,
       maxContentLength: Infinity,
       maxBodyLength: Infinity,
     };
-    options.headers["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
-    options.headers.Accept = "*/*";
-    const cached = await axios.get(arg, options);
+    requestOptions.headers["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
+    requestOptions.headers.Accept = "*/*";
+    const cached = await axios.get(arg, requestOptions);
     return Buffer.from(cached.data);
   } catch (err) {
     throw err;
@@ -122,8 +122,8 @@ module.exports = {
   category: "stickers",
   description: "Convert Instagram post/reel to cropped sticker",
   usage: ".igsc <instagram URL>",
-  async handler(sock, msg, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, msg, args, extra) {
+    const { chatId, channelInfo } = extra;
     try {
       const text = msg.message?.conversation || msg.message?.extendedTextMessage?.text || "";
       const matchResult = text.match(/https?:\/\/\S+/);
@@ -159,11 +159,11 @@ module.exports = {
         return;
       }
       const filtered = (catchResult?.data || []).filter((item) => item && item.url);
-      const set = new Set();
+      const seen = new Set();
       const items = [];
       for (const url of filtered) {
-        if (!set.has(url.url)) {
-          set.add(url.url);
+        if (!seen.has(url.url)) {
+          seen.add(url.url);
           items.push(url);
         }
       }

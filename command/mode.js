@@ -1,20 +1,20 @@
 // Powered by Mr Frank
 const lightweightStore = require("../utils/lightweight_store.js");
-async function sendHelper(sock, key, arg, arg2) {
-  const { chatId, channelInfo } = arg2;
-  const remoteJid = key.key.participant || key.key.remoteJid;
-  const isOwnerOrSudoCheck = key.key.fromMe || arg2.senderIsOwnerOrSudo || arg2.isOwnerOrSudoCheck;
+async function sendHelper(sock, msg, args, extra) {
+  const { chatId, channelInfo } = extra;
+  const remoteJid = msg.key.participant || msg.key.remoteJid;
+  const isOwnerOrSudoCheck = msg.key.fromMe || extra.senderIsOwnerOrSudo || extra.isOwnerOrSudoCheck;
   if (!isOwnerOrSudoCheck) {
     const content = {
       text: "❌ Only the owner or sudo users can change bot mode!",
       ...channelInfo,
     };
     const sendOptions = {
-      quoted: key,
+      quoted: msg,
     };
     return await sock.sendMessage(chatId, content, sendOptions);
   }
-  const toUpperCase = arg[0]?.toLowerCase();
+  const toUpperCase = args[0]?.toLowerCase();
   const text = (await lightweightStore.getBotMode()) || "public";
   if (!toUpperCase || toUpperCase === "status" || toUpperCase === "check") {
     const options = {
@@ -53,14 +53,14 @@ async function sendHelper(sock, key, arg, arg2) {
       ...channelInfo,
     };
     const sendOptions = {
-      quoted: key,
+      quoted: msg,
     };
     return await sock.sendMessage(chatId, content, sendOptions);
   }
   const items = ["public", "private", "groups", "inbox", "self"];
   if (!items.includes(toUpperCase)) {
     const sendOptions = {
-      quoted: key,
+      quoted: msg,
     };
     return await sock.sendMessage(
       chatId,
@@ -92,7 +92,7 @@ async function sendHelper(sock, key, arg, arg2) {
     self: "Bot is now restricted to *owner and sudo users only*.",
   };
   const sendOptions = {
-    quoted: key,
+    quoted: msg,
   };
   await sock.sendMessage(
     chatId,

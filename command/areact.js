@@ -61,8 +61,8 @@ module.exports = {
   description: "Toggle auto-react to messages",
   usage: ".autoreact on/off",
   ownerOnly: true,
-  async handler(sock, quoted, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId, channelInfo } = extra;
     if (!args[0] || !["on", "off"].includes(args[0])) {
       const content = {
         text: "*Usage:*\n.autoreact on/off",

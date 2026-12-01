@@ -7,13 +7,13 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
 const dataFileResult = dataFile("autoread.json");
-async function fileHelper() {
-  if (flag) {
-    const getSetting = await lightweightStore.getSetting("global", "autoread");
+async function ensureDataFile() {
+  if (useDatabase) {
+    const setting = await lightweightStore.getSetting("global", "autoread");
     return (
-      getSetting || {
+      setting || {
         enabled: false,
       }
     );
@@ -39,23 +39,23 @@ async function fileHelper() {
     return JSON.parse(fs.readFileSync(dataFileResult, "utf-8"));
   }
 }
-async function fileHelper2(arg) {
-  if (flag) {
-    await lightweightStore.saveSetting("global", "autoread", arg);
+async function saveData(data) {
+  if (useDatabase) {
+    await lightweightStore.saveSetting("global", "autoread", data);
   } else {
-    fs.writeFileSync(dataFileResult, JSON.stringify(arg, null, 2));
+    fs.writeFileSync(dataFileResult, JSON.stringify(data, null, 2));
   }
 }
 async function fn() {
   try {
-    const enabled = await fileHelper();
+    const enabled = await ensureDataFile();
     return enabled.enabled;
   } catch (err) {
     console.error("Error checking autoread status:", err);
     return false;
   }
 }
-function fn2(message, split) {
+function fn2(message, senderId) {
   if (!message.message) {
     return false;
   }
@@ -72,7 +72,7 @@ function fn2(message, split) {
   for (const value of items) {
     if (message.message[value]?.contextInfo?.mentionedJid) {
       const mentionedJid = message.message[value].contextInfo.mentionedJid;
-      if (mentionedJid.some((item) => item === split)) {
+      if (mentionedJid.some((item) => item === senderId)) {
         return true;
       }
     }
@@ -84,8 +84,8 @@ function fn2(message, split) {
     message.message.videoMessage?.caption ||
     "";
   if (text) {
-    const value = split.split("@")[0];
-    if (text.includes("@" + value)) {
+    const number = senderId.split("@")[0];
+    if (text.includes("@" + number)) {
       return true;
     }
     const items2 = [global.botname?.toLowerCase(), "bot", "mega", "mega bot"];
@@ -96,28 +96,28 @@ function fn2(message, split) {
   }
   return false;
 }
-async function handleAutoread(sock, key) {
+async function handleAutoread(sock, msg) {
   try {
-    const getSettingResult = await lightweightStore.getSetting("global", "stealthMode");
-    if (getSettingResult && getSettingResult.enabled) {
+    const setting = await lightweightStore.getSetting("global", "stealthMode");
+    if (setting && setting.enabled) {
       console.log("👻 Stealth mode active - skipping read receipt");
       return false;
     }
   } catch (err) {}
   const flag2 = await fn();
   if (flag2) {
-    const text = sock.user.id.split(":")[0] + "@s.whatsapp.net";
-    const flag3 = fn2(key, text);
+    const botJid = sock.user.id.split(":")[0] + "@s.whatsapp.net";
+    const flag3 = fn2(msg, botJid);
     if (flag3) {
       return false;
     } else {
       try {
-        const options = {
-          remoteJid: key.key.remoteJid,
-          id: key.key.id,
-          participant: key.key.participant,
+        const messageKey = {
+          remoteJid: msg.key.remoteJid,
+          id: msg.key.id,
+          participant: msg.key.participant,
         };
-        const options2 = options;
+        const options2 = messageKey;
         await sock.readMessages([options2]);
         return true;
       } catch (err) {
@@ -139,11 +139,11 @@ module.exports = {
     const chatId = extra.chatId || msg.key.remoteJid;
     const options = extra.channelInfo || {};
     try {
-      const enabled = await fileHelper();
-      const value = args[0]?.toLowerCase();
-      if (!value) {
-        const getSettingResult = await lightweightStore.getSetting("global", "stealthMode");
-        const enabled2 = getSettingResult && getSettingResult.enabled;
+      const enabled = await ensureDataFile();
+      const option = args[0]?.toLowerCase();
+      if (!option) {
+        const setting = await lightweightStore.getSetting("global", "stealthMode");
+        const enabled2 = setting && setting.enabled;
         const sendOptions = {
           quoted: msg,
         };
@@ -156,7 +156,7 @@ module.exports = {
               ("*Stealth Mode:* " +
                 (enabled2 ? "👻 Active (overrides autoread)" : "❌ Inactive") +
                 "\n") +
-              ("*Storage:* " + (flag ? "Database" : "File System") + "\n\n") +
+              ("*Storage:* " + (useDatabase ? "Database" : "File System") + "\n\n") +
               "*Commands:*\n• `.autoread on` - Enable auto-read\n• `.autoread off` - Disable auto-read\n\n*What it does:*\nWhen enabled, the bot automatically marks all messages as read (blue ticks).\n\n*Note:* Ghost mode takes priority over autoread. If ghost mode is active, no read receipts will be sent.",
             ...options,
           },
@@ -164,7 +164,7 @@ module.exports = {
         );
         return;
       }
-      if (value === "on" || value === "enable") {
+      if (option === "on" || option === "enable") {
         if (enabled.enabled) {
           const content = {
             text: "⚠️ *Autoread is already enabled*",
@@ -177,9 +177,9 @@ module.exports = {
           return;
         }
         enabled.enabled = true;
-        await fileHelper2(enabled);
-        const getSettingResult = await lightweightStore.getSetting("global", "stealthMode");
-        const enabled2 = getSettingResult && getSettingResult.enabled;
+        await saveData(enabled);
+        const setting = await lightweightStore.getSetting("global", "stealthMode");
+        const enabled2 = setting && setting.enabled;
         const content = {
           text:
             "✅ *Auto-read enabled!*\n\nAll messages will now be automatically marked as read." +
@@ -192,7 +192,7 @@ module.exports = {
           quoted: msg,
         };
         await sock.sendMessage(chatId, content, sendOptions);
-      } else if (value === "off" || value === "disable") {
+      } else if (option === "off" || option === "disable") {
         if (!enabled.enabled) {
           const content = {
             text: "⚠️ *Autoread is already disabled*",
@@ -205,7 +205,7 @@ module.exports = {
           return;
         }
         enabled.enabled = false;
-        await fileHelper2(enabled);
+        await saveData(enabled);
         const content = {
           text: "❌ *Auto-read disabled!*\n\nMessages will no longer be automatically marked as read.",
           ...options,

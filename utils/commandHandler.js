@@ -13,27 +13,27 @@ class CommandHandler {
     this.watchPlugins();
   }
   async watchPlugins() {
-    const joinedPath = path.join(process.cwd(), "command");
-    if (!fs.existsSync(joinedPath)) {
+    const dirPath = path.join(process.cwd(), "command");
+    if (!fs.existsSync(dirPath)) {
       return;
     }
-    fs.watch(joinedPath, async (arg, endsWith) => {
-      if (endsWith && endsWith.endsWith(".js")) {
-        const joinedPath2 = path.join(joinedPath, endsWith);
+    fs.watch(dirPath, async (eventType, fileName) => {
+      if (fileName && fileName.endsWith(".js")) {
+        const pluginPath = path.join(dirPath, fileName);
         try {
-          if (fs.existsSync(joinedPath2)) {
-            const value = require(joinedPath2);
-            const value2 = Array.isArray(value) ? value : [value];
+          if (fs.existsSync(pluginPath)) {
+            const pluginModule = require(pluginPath);
+            const plugins = Array.isArray(pluginModule) ? pluginModule : [pluginModule];
             let count = 0;
-            for (const value3 of value2) {
-              if (value3 && value3.command) {
-                this.registerCommand(value3);
-                if (value3.isPrefixless === true) {
-                  const lower = value3.command.toLowerCase();
-                  this.prefixlessCommands.set(lower, lower);
-                  if (value3.aliases && Array.isArray(value3.aliases)) {
-                    value3.aliases.forEach((entry) => {
-                      this.prefixlessCommands.set(entry.toLowerCase(), lower);
+            for (const plugin of plugins) {
+              if (plugin && plugin.command) {
+                this.registerCommand(plugin);
+                if (plugin.isPrefixless === true) {
+                  const commandName = plugin.command.toLowerCase();
+                  this.prefixlessCommands.set(commandName, commandName);
+                  if (plugin.aliases && Array.isArray(plugin.aliases)) {
+                    plugin.aliases.forEach((alias) => {
+                      this.prefixlessCommands.set(alias.toLowerCase(), commandName);
                     });
                   }
                 }
@@ -41,39 +41,39 @@ class CommandHandler {
               }
             }
             if (count > 0) {
-              console.log("[WATCHER] Hot-reloaded: " + endsWith + " (" + count + " command(s))");
+              console.log("[WATCHER] Hot-reloaded: " + fileName + " (" + count + " command(s))");
             }
           }
         } catch (err) {
-          console.error("[WATCHER] Error reloading " + endsWith + ":", err.message);
+          console.error("[WATCHER] Error reloading " + fileName + ":", err.message);
         }
       }
     });
   }
   async loadCommands() {
-    const joinedPath = path.join(process.cwd(), "command");
-    const filtered = fs.readdirSync(joinedPath).filter((item) => item.endsWith(".js"));
-    for (const value of filtered) {
+    const dirPath = path.join(process.cwd(), "command");
+    const filtered = fs.readdirSync(dirPath).filter((senderId) => senderId.endsWith(".js"));
+    for (const fileName of filtered) {
       try {
-        const joinedPath2 = path.join(joinedPath, value);
-        const value2 = require(joinedPath2);
-        const value3 = Array.isArray(value2) ? value2 : [value2];
-        for (const value4 of value3) {
-          if (value4 && value4.command) {
-            this.registerCommand(value4);
-            if (value4.isPrefixless === true) {
-              const lower = value4.command.toLowerCase();
-              this.prefixlessCommands.set(lower, lower);
-              if (value4.aliases && Array.isArray(value4.aliases)) {
-                value4.aliases.forEach((entry) => {
-                  this.prefixlessCommands.set(entry.toLowerCase(), lower);
+        const pluginPath = path.join(dirPath, fileName);
+        const pluginModule = require(pluginPath);
+        const plugins = Array.isArray(pluginModule) ? pluginModule : [pluginModule];
+        for (const plugin of plugins) {
+          if (plugin && plugin.command) {
+            this.registerCommand(plugin);
+            if (plugin.isPrefixless === true) {
+              const commandName = plugin.command.toLowerCase();
+              this.prefixlessCommands.set(commandName, commandName);
+              if (plugin.aliases && Array.isArray(plugin.aliases)) {
+                plugin.aliases.forEach((alias) => {
+                  this.prefixlessCommands.set(alias.toLowerCase(), commandName);
                 });
               }
             }
           }
         }
       } catch (err) {
-        console.error("Error loading " + value + ":", err.message);
+        console.error("Error loading " + fileName + ":", err.message);
       }
     }
   }
@@ -87,60 +87,60 @@ class CommandHandler {
       );
       return;
     }
-    const lower = command.toLowerCase();
-    if (this.commands.has(lower)) {
+    const commandName = command.toLowerCase();
+    if (this.commands.has(commandName)) {
       console.warn(
-        '[REPLACED] Command "' + lower + '" was already registered and has been overwritten.',
+        '[REPLACED] Command "' + commandName + '" was already registered and has been overwritten.',
       );
     }
-    this.stats.set(lower, {
+    this.stats.set(commandName, {
       calls: 0,
       errors: 0,
       totalTime: 0x0n,
       avgMs: 0,
     });
-    const callback = async (sock, key, ...arg) => {
-      const cached = this.stats.get(lower);
-      if (this.disabledCommands.has(lower)) {
+    const sentMessage = async (sock, msg, ...args) => {
+      const cached = this.stats.get(commandName);
+      if (this.disabledCommands.has(commandName)) {
         const content = {
-          text: "🚫 The command *" + lower + "* is currently disabled.",
+          text: "🚫 The command *" + commandName + "* is currently disabled.",
         };
-        return await sock.sendMessage(key.key.remoteJid, content, {
-          quoted: key,
+        return await sock.sendMessage(msg.key.remoteJid, content, {
+          quoted: msg,
         });
       }
-      const remoteJid = key.key.participant || key.key.remoteJid;
+      const remoteJid = msg.key.participant || msg.key.remoteJid;
       const now = Date.now();
-      const value = remoteJid + "_" + lower;
-      if (this.cooldowns.has(value)) {
-        const value2 = this.cooldowns.get(value) + (extra.cooldown || 3000);
-        if (now < value2) {
+      const cooldownKey = remoteJid + "_" + commandName;
+      if (this.cooldowns.has(cooldownKey)) {
+        const cooldownUntil = this.cooldowns.get(cooldownKey) + (extra.cooldown || 3000);
+        if (now < cooldownUntil) {
           return;
         }
       }
-      this.cooldowns.set(value, now);
-      const bigintResult = process.hrtime.bigint();
+      this.cooldowns.set(cooldownKey, now);
+      const startTime = process.hrtime.bigint();
       try {
         cached.calls++;
-        return await handler(sock, key, ...arg);
+        return await handler(sock, msg, ...args);
       } catch (err) {
         cached.errors++;
         throw err;
       } finally {
-        const bigintResult2 = process.hrtime.bigint();
-        cached.totalTime += bigintResult2 - bigintResult;
+        const endTime = process.hrtime.bigint();
+        cached.totalTime += endTime - startTime;
         cached.avgMs = Number(cached.totalTime / BigInt(cached.calls || 1)) / 1000000;
       }
     };
-    this.commands.set(lower, {
+    this.commands.set(commandName, {
       ...extra,
       command,
-      handler: callback,
+      handler: sentMessage,
       category: category.toLowerCase(),
       aliases,
     });
     for (const toLowerCase of aliases) {
-      this.aliases.set(toLowerCase.toLowerCase(), lower);
+      this.aliases.set(toLowerCase.toLowerCase(), commandName);
     }
     if (!this.categories.has(category.toLowerCase())) {
       this.categories.set(category.toLowerCase(), []);
@@ -150,63 +150,63 @@ class CommandHandler {
     }
   }
   toggleCommand(toLowerCase) {
-    const lower = toLowerCase.toLowerCase();
-    if (this.disabledCommands.has(lower)) {
-      this.disabledCommands.delete(lower);
+    const commandName = toLowerCase.toLowerCase();
+    if (this.disabledCommands.has(commandName)) {
+      this.disabledCommands.delete(commandName);
       return "enabled";
     } else {
-      this.disabledCommands.add(lower);
+      this.disabledCommands.add(commandName);
       return "disabled";
     }
   }
-  _levenshtein(length, length2) {
-    const items = [];
-    for (let count = 0; count <= length.length; count++) {
-      items[count] = [count];
+  _levenshtein(a, b) {
+    const matrix = [];
+    for (let count = 0; count <= a.length; count++) {
+      matrix[count] = [count];
     }
-    for (let count = 0; count <= length2.length; count++) {
-      items[0][count] = count;
+    for (let count = 0; count <= b.length; count++) {
+      matrix[0][count] = count;
     }
-    for (let count = 1; count <= length.length; count++) {
-      for (let count2 = 1; count2 <= length2.length; count2++) {
-        items[count][count2] = Math.min(
-          items[count - 1][count2] + 1,
-          items[count][count2 - 1] + 1,
-          items[count - 1][count2 - 1] + (length[count - 1] === length2[count2 - 1] ? 0 : 1),
+    for (let count = 1; count <= a.length; count++) {
+      for (let count2 = 1; count2 <= b.length; count2++) {
+        matrix[count][count2] = Math.min(
+          matrix[count - 1][count2] + 1,
+          matrix[count][count2 - 1] + 1,
+          matrix[count - 1][count2 - 1] + (a[count - 1] === b[count2 - 1] ? 0 : 1),
         );
       }
     }
-    return items[length.length][length2.length];
+    return matrix[a.length][b.length];
   }
-  findSuggestion(arg) {
-    const items = [...this.commands.keys(), ...this.aliases.keys()];
-    let result = null;
+  findSuggestion(input) {
+    const candidates = [...this.commands.keys(), ...this.aliases.keys()];
+    let best = null;
     let count = 3;
-    for (const value of items) {
-      const value2 = this._levenshtein(arg, value);
-      if (value2 < count) {
-        count = value2;
-        result = value;
+    for (const candidate of candidates) {
+      const distance = this._levenshtein(input, candidate);
+      if (distance < count) {
+        count = distance;
+        best = candidate;
       }
     }
-    return result;
+    return best;
   }
   getDiagnostics() {
     return Array.from(this.stats.entries())
-      .map(([key, value]) => ({
-        command: key,
-        usage: value.calls,
-        errors: value.errors,
-        average_speed: value.avgMs.toFixed(3) + "ms",
-        status: this.disabledCommands.has(key) ? "OFF" : "ON",
+      .map(([commandName, stats]) => ({
+        command: commandName,
+        usage: stats.calls,
+        errors: stats.errors,
+        average_speed: stats.avgMs.toFixed(3) + "ms",
+        status: this.disabledCommands.has(commandName) ? "OFF" : "ON",
       }))
-      .sort((item, item2) => item2.usage - item.usage);
+      .sort((a, b) => b.usage - a.usage);
   }
   resetStats() {
     this.stats.clear();
     this.cooldowns.clear();
-    for (const value of this.commands.keys()) {
-      this.stats.set(value, {
+    for (const commandName of this.commands.keys()) {
+      this.stats.set(commandName, {
         calls: 0,
         errors: 0,
         totalTime: 0x0n,
@@ -224,35 +224,35 @@ class CommandHandler {
     this.prefixlessCommands.clear();
     await this.loadCommands();
   }
-  getCommand(arg, find) {
-    const found = find.find((item) => arg.startsWith(item));
-    const lower = arg.trim().split(" ")[0].toLowerCase();
+  getCommand(input, find) {
+    const found = find.find((prefix) => input.startsWith(prefix));
+    const lowerText = input.trim().split(" ")[0].toLowerCase();
     if (!found) {
-      if (this.prefixlessCommands.has(lower)) {
-        const cached = this.prefixlessCommands.get(lower);
+      if (this.prefixlessCommands.has(lowerText)) {
+        const cached = this.prefixlessCommands.get(lowerText);
         return this.commands.get(cached);
       }
       return null;
     }
-    const lower2 = arg.slice(found.length).trim().split(" ")[0].toLowerCase();
-    if (this.commands.has(lower2)) {
-      return this.commands.get(lower2);
+    const commandName = input.slice(found.length).trim().split(" ")[0].toLowerCase();
+    if (this.commands.has(commandName)) {
+      return this.commands.get(commandName);
     }
-    if (this.aliases.has(lower2)) {
-      const cached = this.aliases.get(lower2);
+    if (this.aliases.has(commandName)) {
+      const cached = this.aliases.get(commandName);
       return this.commands.get(cached);
     }
-    const findSuggestionResult = this.findSuggestion(lower2);
-    if (findSuggestionResult) {
+    const suggestion = this.findSuggestion(commandName);
+    if (suggestion) {
       return {
-        command: findSuggestionResult,
-        handler: async (sock, key) => {
-          const chatId = key.key.remoteJid;
+        command: suggestion,
+        handler: async (sock, msg) => {
+          const chatId = msg.key.remoteJid;
           const content = {
-            text: "❓ Did you mean *" + found + findSuggestionResult + "*?",
+            text: "❓ Did you mean *" + found + suggestion + "*?",
           };
           const sendOptions = {
-            quoted: key,
+            quoted: msg,
           };
           await sock.sendMessage(chatId, content, sendOptions);
         },

@@ -41,7 +41,7 @@ module.exports = {
     const callback3 = async (arg, filePath, arg2 = 3) => {
       for (let count = 1; count <= arg2; count++) {
         try {
-          const options = {
+          const requestOptions = {
             method: "GET",
             url: arg,
             responseType: "arraybuffer",
@@ -50,11 +50,11 @@ module.exports = {
             maxBodyLength: Infinity,
             headers: {},
           };
-          options.headers["User-Agent"] = "Mozilla/5.0";
-          options.headers.Referer = "https://1024terabox.com/";
-          options.headers.Accept = "*/*";
-          options.headers.Connection = "keep-alive";
-          const axiosResult = await axios(options);
+          requestOptions.headers["User-Agent"] = "Mozilla/5.0";
+          requestOptions.headers.Referer = "https://1024terabox.com/";
+          requestOptions.headers.Accept = "*/*";
+          requestOptions.headers.Connection = "keep-alive";
+          const axiosResult = await axios(requestOptions);
           fs.writeFileSync(filePath, axiosResult.data);
           return true;
         } catch (err) {
@@ -156,15 +156,15 @@ module.exports = {
         quoted: msg,
       };
       await sock.sendMessage(chatId, content, sendOptions2);
-      const joinedPath = path.join(process.cwd(), "tmp");
-      if (!fs.existsSync(joinedPath)) {
-        fs.mkdirSync(joinedPath, {
+      const dirPath = path.join(process.cwd(), "tmp");
+      if (!fs.existsSync(dirPath)) {
+        fs.mkdirSync(dirPath, {
           recursive: true,
         });
       }
       const substringResult = title.replace(/[^a-z0-9.]/gi, "_").substring(0, 100);
-      const value = Date.now() + "_" + substringResult;
-      const joinedPath2 = path.join(joinedPath, value);
+      const now = Date.now() + "_" + substringResult;
+      const joinedPath2 = path.join(dirPath, now);
       await callback3(downloadUrl, joinedPath2);
       const stats = fs.statSync(joinedPath2);
       const number = stats.size / 1048576;

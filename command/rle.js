@@ -33,8 +33,8 @@ module.exports = {
   description: "Compress or decompress text/files using Run-Length Encoding (C++ powered)",
   usage:
     ".rle compress <text or reply to media>\n.rle decompress <encoded or reply to compressed file>",
-  async handler(sock, quoted, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId, channelInfo } = extra;
     const value = fn(quoted);
     const text = value?.conversation || value?.extendedTextMessage?.text || "";
     const value2 = fn2(value);
@@ -51,8 +51,8 @@ module.exports = {
         sendOptions,
       );
     }
-    const value3 = args[0]?.toLowerCase();
-    if (value3 !== "compress" && value3 !== "decompress") {
+    const option = args[0]?.toLowerCase();
+    if (option !== "compress" && option !== "decompress") {
       const content = {
         text: "❌ Use `compress` or `decompress`",
         ...channelInfo,
@@ -62,8 +62,8 @@ module.exports = {
       };
       return await sock.sendMessage(chatId, content, sendOptions);
     }
-    const joinedPath = path.join(process.cwd(), "utils", "bin", "rle");
-    if (!fs.existsSync(joinedPath)) {
+    const dirPath = path.join(process.cwd(), "utils", "bin", "rle");
+    if (!fs.existsSync(dirPath)) {
       const content = {
         text: "❌ RLE binary not available on this server (g++ not installed).",
         ...channelInfo,
@@ -79,7 +79,7 @@ module.exports = {
     });
     const now = Date.now();
     try {
-      if (value3 === "compress") {
+      if (option === "compress") {
         let length;
         let value4;
         let text2 = "file_" + now;
@@ -129,7 +129,7 @@ module.exports = {
         };
         await sock.sendMessage(chatId, content, sendOptions);
         const { stdout, stderr } = await promisifyResult(
-          '"' + joinedPath + '" compress file "' + joinedPath3 + '"',
+          '"' + dirPath + '" compress file "' + joinedPath3 + '"',
           {
             timeout: 60000,
             maxBuffer: 104857600,
@@ -195,8 +195,8 @@ module.exports = {
             message: options,
           };
           const options22 = options2;
-          const downloadMediaMessageResult = await downloadMediaMessage(options22, "buffer", {});
-          replace = downloadMediaMessageResult.toString("utf8").trim();
+          const mediaBuffer = await downloadMediaMessage(options22, "buffer", {});
+          replace = mediaBuffer.toString("utf8").trim();
         } else {
           replace = args.slice(1).join(" ").trim() || text;
         }
@@ -221,7 +221,7 @@ module.exports = {
         const joinedPath3 = path.join(joinedPath2, "rle_dec_in_" + now + ".txt");
         fs.writeFileSync(joinedPath3, replace);
         const { stdout, stderr } = await promisifyResult(
-          '"' + joinedPath + '" decompress text "' + replace.replace(/"/g, '\\"') + '"',
+          '"' + dirPath + '" decompress text "' + replace.replace(/"/g, '\\"') + '"',
           {
             timeout: 60000,
             maxBuffer: 104857600,

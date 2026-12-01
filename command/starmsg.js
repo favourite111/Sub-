@@ -32,9 +32,9 @@ module.exports = {
       return await sock.sendMessage(chatId, content, sendOptions);
     }
     const stanzaId = contextInfo.stanzaId;
-    const value = (sock.user?.id || "").split(":")[0].split("@")[0];
+    const number = (sock.user?.id || "").split(":")[0].split("@")[0];
     const value2 = (contextInfo.participant || "").split(":")[0].split("@")[0];
-    const value3 = value2 ? value2 === value : msg.key.fromMe;
+    const value3 = value2 ? value2 === number : msg.key.fromMe;
     try {
       const options2 = {
         id: stanzaId,

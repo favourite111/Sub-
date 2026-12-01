@@ -39,7 +39,7 @@ module.exports = {
           sendOptions,
         );
       }
-      const callback = (startsWith) => startsWith && startsWith.startsWith("http");
+      const callback = (senderId) => senderId && senderId.startsWith("http");
       let flag = false;
       for (const value2 of data.result) {
         if (callback(value2.video)) {

@@ -12,10 +12,10 @@ const options = {
 const options2 = options;
 async function timeHelper(arg, arg2 = 40) {
   for (let count2 = 0; count2 < arg2; count2++) {
-    const options3 = {
+    const requestOptions = {
       headers: options2,
     };
-    const { data } = await axios.get("https://loader.to/ajax/progress.php?id=" + arg, options3);
+    const { data } = await axios.get("https://loader.to/ajax/progress.php?id=" + arg, requestOptions);
     if (data.download_url) {
       return data.download_url;
     }
@@ -27,7 +27,7 @@ async function timeHelper(arg, arg2 = 40) {
   throw new Error("MP3 conversion timed out");
 }
 async function fn(arg) {
-  const options3 = {
+  const requestOptions = {
     headers: options2,
   };
   const [item, item2] = await Promise.all([
@@ -39,7 +39,7 @@ async function fn(arg) {
     }),
     axios.get(
       "https://loader.to/ajax/download.php?format=mp3&url=" + encodeURIComponent(arg),
-      options3,
+      requestOptions,
     ),
   ]);
   if (!item2.data.success || !item2.data.id) {
@@ -62,17 +62,17 @@ async function listHelper() {
   const options3 = {
     "User-Agent": text,
   };
-  const options4 = {
+  const requestOptions = {
     headers: options3,
     timeout: 20000,
     validateStatus: () => true,
   };
-  const cached = await axios.get("https://zeemo.to/", options4);
+  const cached = await axios.get("https://zeemo.to/", requestOptions);
   const items = cached.headers["set-cookie"] || [];
-  const found = items.find((item) => item.startsWith("XSRF-TOKEN="));
+  const found = items.find((senderId) => senderId.startsWith("XSRF-TOKEN="));
   const value = found ? decodeURIComponent(found.split("=")[1].split(";")[0]) : null;
   return {
-    cookieHeader: items.map((item) => item.split(";")[0]).join("; "),
+    cookieHeader: items.map((senderId) => senderId.split(";")[0]).join("; "),
     xsrf: value,
   };
 }
@@ -81,11 +81,11 @@ async function mathHelper(arg) {
     "User-Agent": text,
     Referer: "https://zeemo.to/",
   };
-  const options4 = {
+  const requestOptions = {
     headers: options3,
     timeout: 8000,
   };
-  const cached = await axios.get("https://zeemo.to/msec", options4);
+  const cached = await axios.get("https://zeemo.to/msec", requestOptions);
   const number = Math.floor(cached.data.msec * 1000);
   const elapsed = Date.now() - number;
   const value = Math.abs(elapsed) >= 60000 ? elapsed : 0;
@@ -138,13 +138,13 @@ async function fn3(arg) {
       "User-Agent": text,
       Referer: "https://zeemo.to/",
     };
-    const options4 = {
+    const requestOptions = {
       headers: options3,
       maxRedirects: 0,
       timeout: 10000,
       validateStatus: () => true,
     };
-    const cached = await axios.get(arg, options4);
+    const cached = await axios.get(arg, requestOptions);
     const location = cached.headers.location;
     if (!location) {
       return arg;

@@ -12,20 +12,20 @@ const items = [
   "algorithm",
 ];
 const options = {};
-function sendHelper(sock, arg, search) {
-  if (!options[arg]) {
-    sock.sendMessage(arg, {
+function sendHelper(sock, chatId, search) {
+  if (!options[chatId]) {
+    sock.sendMessage(chatId, {
       text: "❌ *No game in progress*\n\nStart a new game with `.hangman`",
     });
     return;
   }
-  const wrongGuesses = options[arg];
+  const wrongGuesses = options[chatId];
   const { word, guessedLetters, maskedWord, maxWrongGuesses } = wrongGuesses;
   if (guessedLetters.includes(search)) {
     const content = {
       text: '⚠️ *You already guessed "' + search + '"*\n\nTry another letter.',
     };
-    sock.sendMessage(arg, content);
+    sock.sendMessage(chatId, content);
     return;
   }
   guessedLetters.push(search);
@@ -35,19 +35,19 @@ function sendHelper(sock, arg, search) {
         maskedWord[count] = search;
       }
     }
-    sock.sendMessage(arg, {
+    sock.sendMessage(chatId, {
       text: "✅ *Good guess!*\n\n" + maskedWord.join(" "),
     });
     if (!maskedWord.includes("_")) {
       const content = {
         text: "🎉 *Congratulations!*\n\nYou guessed the word: *" + word + "*",
       };
-      sock.sendMessage(arg, content);
-      delete options[arg];
+      sock.sendMessage(chatId, content);
+      delete options[chatId];
     }
   } else {
     wrongGuesses.wrongGuesses += 1;
-    sock.sendMessage(arg, {
+    sock.sendMessage(chatId, {
       text:
         "❌ *Wrong guess!*\n\nYou have *" +
         (maxWrongGuesses - wrongGuesses.wrongGuesses) +
@@ -58,8 +58,8 @@ function sendHelper(sock, arg, search) {
       const content = {
         text: "💀 *Game over!*\n\nThe word was: *" + word + "*",
       };
-      sock.sendMessage(arg, content);
-      delete options[arg];
+      sock.sendMessage(chatId, content);
+      delete options[chatId];
     }
   }
 }
@@ -71,10 +71,10 @@ module.exports = {
   usage: ".hangman to start, then .guess <letter>",
   async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
-    const length = items[Math.floor(Math.random() * items.length)];
-    const trimmed = "_ ".repeat(length.length).trim();
+    const picked = items[Math.floor(Math.random() * items.length)];
+    const trimmed = "_ ".repeat(picked.length).trim();
     options[chatId] = {
-      word: length,
+      word: picked,
       maskedWord: trimmed.split(" "),
       guessedLetters: [],
       wrongGuesses: 0,

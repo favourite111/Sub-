@@ -24,7 +24,7 @@ module.exports = {
           sendOptions,
         );
       }
-      const filtered = cached.data.split("\n").filter((item) => item.trim() !== "");
+      const filtered = cached.data.split("\n").filter((text) => text.trim() !== "");
       if (filtered.length === 0) {
         const sendOptions = {
           quoted: msg,
@@ -37,9 +37,9 @@ module.exports = {
           sendOptions,
         );
       }
-      const value = filtered[Math.floor(Math.random() * filtered.length)];
+      const picked = filtered[Math.floor(Math.random() * filtered.length)];
       const content = {
-        text: "😂 *Joke*\n\n" + value,
+        text: "😂 *Joke*\n\n" + picked,
       };
       const sendOptions = {
         quoted: msg,

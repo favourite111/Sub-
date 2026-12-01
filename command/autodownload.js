@@ -10,15 +10,15 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
 const dataFileResult = dataFile("autodownload.json");
 const options = {
   groups: false,
   private: false,
 };
-async function fileHelper() {
+async function loadData() {
   try {
-    if (flag) {
+    if (useDatabase) {
       const options2 = {
         ...options,
       };
@@ -38,10 +38,10 @@ async function fileHelper() {
     return options2;
   }
 }
-async function fileHelper2(arg) {
+async function ensureDataFile(data) {
   try {
-    if (flag) {
-      await lightweightStore.saveSetting("global", "autodownload", arg);
+    if (useDatabase) {
+      await lightweightStore.saveSetting("global", "autodownload", data);
     } else {
       const dirnameResult = path.dirname(dataFileResult);
       if (!fs.existsSync(dirnameResult)) {
@@ -49,7 +49,7 @@ async function fileHelper2(arg) {
           recursive: true,
         });
       }
-      fs.writeFileSync(dataFileResult, JSON.stringify(arg, null, 2));
+      fs.writeFileSync(dataFileResult, JSON.stringify(data, null, 2));
     }
   } catch (err) {
     console.error("[AUTODL] Config save error:", err.message);
@@ -96,16 +96,16 @@ const options2 = {
     method: "mega",
   },
 };
-async function sendHelper(sock, arg, arg2, caption, quoted) {
+async function sendHelper(sock, chatId, arg2, caption, quoted) {
   const fromURLResult = File.fromURL(arg2);
   await fromURLResult.loadAttributes();
   const promise = await new Promise((resolve, reject) =>
     fromURLResult.download((arg3, pathPart) => (arg3 ? reject(arg3) : resolve(pathPart))),
   );
   const lower = path.extname(fromURLResult.name || "").toLowerCase();
-  const joinedPath = path.join(os.tmpdir(), fromURLResult.name || "mega_download.bin");
-  fs.writeFileSync(joinedPath, promise);
-  const fileContents = fs.readFileSync(joinedPath);
+  const dirPath = path.join(os.tmpdir(), fromURLResult.name || "mega_download.bin");
+  fs.writeFileSync(dirPath, promise);
+  const fileContents = fs.readFileSync(dirPath);
   try {
     if ([".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"].includes(lower)) {
       const options3 = {
@@ -115,7 +115,7 @@ async function sendHelper(sock, arg, arg2, caption, quoted) {
       const sendOptions = {
         quoted,
       };
-      await sock.sendMessage(arg, options3, sendOptions);
+      await sock.sendMessage(chatId, options3, sendOptions);
     } else if ([".mp4", ".avi", ".mov", ".mkv", ".webm"].includes(lower)) {
       const options3 = {
         video: fileContents,
@@ -124,7 +124,7 @@ async function sendHelper(sock, arg, arg2, caption, quoted) {
       const sendOptions = {
         quoted,
       };
-      await sock.sendMessage(arg, options3, sendOptions);
+      await sock.sendMessage(chatId, options3, sendOptions);
     } else if ([".mp3", ".wav", ".ogg", ".m4a"].includes(lower)) {
       const options3 = {
         audio: fileContents,
@@ -134,7 +134,7 @@ async function sendHelper(sock, arg, arg2, caption, quoted) {
       const sendOptions = {
         quoted,
       };
-      await sock.sendMessage(arg, options3, sendOptions);
+      await sock.sendMessage(chatId, options3, sendOptions);
     } else {
       const options3 = {
         document: fileContents,
@@ -145,16 +145,16 @@ async function sendHelper(sock, arg, arg2, caption, quoted) {
       const sendOptions = {
         quoted,
       };
-      await sock.sendMessage(arg, options3, sendOptions);
+      await sock.sendMessage(chatId, options3, sendOptions);
     }
   } finally {
-    fs.unlinkSync(joinedPath);
+    fs.unlinkSync(dirPath);
   }
 }
-async function sendHelper2(sock, arg, split, caption, quoted) {
-  const text = split.split("/").pop().split("?")[0] || "Downloaded_File";
+async function sendHelper2(sock, chatId, senderId, caption, quoted) {
+  const text = senderId.split("/").pop().split("?")[0] || "Downloaded_File";
   const options3 = {
-    url: split,
+    url: senderId,
   };
   const options4 = {
     document: options3,
@@ -165,9 +165,9 @@ async function sendHelper2(sock, arg, split, caption, quoted) {
   const sendOptions = {
     quoted,
   };
-  await sock.sendMessage(arg, options4, sendOptions);
+  await sock.sendMessage(chatId, options4, sendOptions);
 }
-async function sendHelper3(sock, arg, arg2, arg3, caption, quoted) {
+async function sendHelper3(sock, chatId, arg2, arg3, caption, quoted) {
   const api = options2[arg3];
   const value = api.api + "?url=" + encodeURIComponent(arg2);
   const cached = await axios.get(value, {
@@ -198,7 +198,7 @@ async function sendHelper3(sock, arg, arg2, arg3, caption, quoted) {
     const sendOptions = {
       quoted,
     };
-    await sock.sendMessage(arg, options4, sendOptions);
+    await sock.sendMessage(chatId, options4, sendOptions);
     return;
   }
   if (arg3 === "mediafire") {
@@ -222,7 +222,7 @@ async function sendHelper3(sock, arg, arg2, arg3, caption, quoted) {
     const sendOptions = {
       quoted,
     };
-    await sock.sendMessage(arg, options3, sendOptions);
+    await sock.sendMessage(chatId, options3, sendOptions);
     return;
   }
   if (arg3 === "instagram") {
@@ -248,7 +248,7 @@ async function sendHelper3(sock, arg, arg2, arg3, caption, quoted) {
       const sendOptions = {
         quoted,
       };
-      await sock.sendMessage(arg, value3 ? options4 : options6, sendOptions);
+      await sock.sendMessage(chatId, value3 ? options4 : options6, sendOptions);
       await new Promise((resolve) => setTimeout(resolve, 1000));
     }
     return;
@@ -271,7 +271,7 @@ async function sendHelper3(sock, arg, arg2, arg3, caption, quoted) {
     const sendOptions = {
       quoted,
     };
-    await sock.sendMessage(arg, options4, sendOptions);
+    await sock.sendMessage(chatId, options4, sendOptions);
   } else if (arg3 === "facebook") {
     const items = data.result || [];
     const found =
@@ -289,7 +289,7 @@ async function sendHelper3(sock, arg, arg2, arg3, caption, quoted) {
     const sendOptions = {
       quoted,
     };
-    await sock.sendMessage(arg, options4, sendOptions);
+    await sock.sendMessage(chatId, options4, sendOptions);
   } else if (arg3 === "pinterest") {
     if (!data.result?.url) {
       throw new Error("Pinterest: no URL");
@@ -312,15 +312,15 @@ async function sendHelper3(sock, arg, arg2, arg3, caption, quoted) {
     const sendOptions = {
       quoted,
     };
-    await sock.sendMessage(arg, value2 ? options4 : options6, sendOptions);
+    await sock.sendMessage(chatId, value2 ? options4 : options6, sendOptions);
   }
 }
-async function handleAutoDownload(sock, key, arg, match, arg2) {
+async function handleAutoDownload(sock, msg, chatId, match, arg2) {
   try {
     if (!match) {
       return;
     }
-    const value = await fileHelper();
+    const value = await loadData();
     const value2 = arg2 ? value.groups : value.private;
     if (!value2) {
       return;
@@ -341,39 +341,39 @@ async function handleAutoDownload(sock, key, arg, match, arg2) {
     const text = "*⬇️ Auto Downloaded by SUBZERO MD*";
     const content = {
       text: "⏳",
-      key: key.key,
+      key: msg.key,
     };
     const options3 = {
       react: content,
     };
-    await sock.sendMessage(arg, options3);
+    await sock.sendMessage(chatId, options3);
     try {
       const method = options2[value3].method;
       if (method === "mega") {
-        await sendHelper(sock, arg, value4, text, key);
+        await sendHelper(sock, chatId, value4, text, msg);
       } else if (method === "catbox") {
-        await sendHelper2(sock, arg, value4, text, key);
+        await sendHelper2(sock, chatId, value4, text, msg);
       } else {
-        await sendHelper3(sock, arg, value4, value3, text, key);
+        await sendHelper3(sock, chatId, value4, value3, text, msg);
       }
       const content2 = {
         text: "✅",
-        key: key.key,
+        key: msg.key,
       };
       const options4 = {
         react: content2,
       };
-      await sock.sendMessage(arg, options4);
+      await sock.sendMessage(chatId, options4);
     } catch (err) {
       console.error("[AUTODL] Download error (" + value3 + "):", err.message);
       const content2 = {
         text: "❌",
-        key: key.key,
+        key: msg.key,
       };
       const options4 = {
         react: content2,
       };
-      await sock.sendMessage(arg, options4);
+      await sock.sendMessage(chatId, options4);
     }
   } catch (err) {
     console.error("[AUTODL] handleAutoDownload error:", err.message);
@@ -388,14 +388,14 @@ module.exports = {
   ownerOnly: true,
   async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
-    const value = await fileHelper();
-    const value2 = args[0]?.toLowerCase();
+    const value = await loadData();
+    const option = args[0]?.toLowerCase();
     const callback = () =>
       "*📥 Auto-Download Settings*\n\n" +
       ("> *Groups:* " + (value.groups ? "✅ ON" : "❌ OFF") + "\n") +
       ("> *Private:* " + (value.private ? "✅ ON" : "❌ OFF") + "\n\n") +
       "*Supported platforms:*\nYouTube • Facebook • Instagram • TikTok\nPinterest • MediaFire • Catbox • Mega.nz\n\n*Usage:*\n• `.autodl groups on` — Enable in groups\n• `.autodl groups off` — Disable in groups\n• `.autodl private on` — Enable in private chats\n• `.autodl private off` — Disable in private chats\n• `.autodl on` — Enable everywhere\n• `.autodl off` — Disable everywhere\n• `.autodl status` — Show current settings";
-    if (!value2 || value2 === "status") {
+    if (!option || option === "status") {
       const sendOptions = {
         quoted: msg,
       };
@@ -407,10 +407,10 @@ module.exports = {
         sendOptions,
       );
     }
-    if (value2 === "on") {
+    if (option === "on") {
       value.groups = true;
       value.private = true;
-      await fileHelper2(value);
+      await ensureDataFile(value);
       const sendOptions = {
         quoted: msg,
       };
@@ -422,10 +422,10 @@ module.exports = {
         sendOptions,
       );
     }
-    if (value2 === "off") {
+    if (option === "off") {
       value.groups = false;
       value.private = false;
-      await fileHelper2(value);
+      await ensureDataFile(value);
       const sendOptions = {
         quoted: msg,
       };
@@ -437,11 +437,11 @@ module.exports = {
         sendOptions,
       );
     }
-    if (value2 === "groups") {
+    if (option === "groups") {
       const value3 = args[1]?.toLowerCase();
       if (value3 === "on") {
         value.groups = true;
-        await fileHelper2(value);
+        await ensureDataFile(value);
         const sendOptions = {
           quoted: msg,
         };
@@ -455,7 +455,7 @@ module.exports = {
       }
       if (value3 === "off") {
         value.groups = false;
-        await fileHelper2(value);
+        await ensureDataFile(value);
         const sendOptions = {
           quoted: msg,
         };
@@ -468,11 +468,11 @@ module.exports = {
         );
       }
     }
-    if (value2 === "private") {
+    if (option === "private") {
       const value3 = args[1]?.toLowerCase();
       if (value3 === "on") {
         value.private = true;
-        await fileHelper2(value);
+        await ensureDataFile(value);
         const sendOptions = {
           quoted: msg,
         };
@@ -486,7 +486,7 @@ module.exports = {
       }
       if (value3 === "off") {
         value.private = false;
-        await fileHelper2(value);
+        await ensureDataFile(value);
         const sendOptions = {
           quoted: msg,
         };

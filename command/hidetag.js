@@ -2,20 +2,20 @@
 const { downloadContentFromMessage } = require("@whiskeysockets/baileys");
 const fs = require("fs");
 const path = require("path");
-async function fileHelper(arg, extension) {
+async function ensureDataFile(arg, extension) {
   const stream = await downloadContentFromMessage(arg, extension);
   let fromResult = Buffer.from([]);
   for await (const value of stream) {
     fromResult = Buffer.concat([fromResult, value]);
   }
-  const joinedPath = path.join(__dirname, "../temp/", Date.now() + "." + extension);
-  if (!fs.existsSync(path.dirname(joinedPath))) {
-    fs.mkdirSync(path.dirname(joinedPath), {
+  const dirPath = path.join(__dirname, "../temp/", Date.now() + "." + extension);
+  if (!fs.existsSync(path.dirname(dirPath))) {
+    fs.mkdirSync(path.dirname(dirPath), {
       recursive: true,
     });
   }
-  fs.writeFileSync(joinedPath, fromResult);
-  return joinedPath;
+  fs.writeFileSync(dirPath, fromResult);
+  return dirPath;
 }
 module.exports = {
   command: "hidetag",
@@ -50,7 +50,7 @@ module.exports = {
     if (quotedMessage) {
       let options = {};
       if (quotedMessage.imageMessage) {
-        const value = await fileHelper(quotedMessage.imageMessage, "image");
+        const value = await ensureDataFile(quotedMessage.imageMessage, "image");
         const options2 = {
           url: value,
         };
@@ -61,7 +61,7 @@ module.exports = {
         };
         options = options3;
       } else if (quotedMessage.videoMessage) {
-        const value = await fileHelper(quotedMessage.videoMessage, "video");
+        const value = await ensureDataFile(quotedMessage.videoMessage, "video");
         const options2 = {
           url: value,
         };
@@ -78,7 +78,7 @@ module.exports = {
         };
         options = content;
       } else if (quotedMessage.documentMessage) {
-        const value = await fileHelper(quotedMessage.documentMessage, "document");
+        const value = await ensureDataFile(quotedMessage.documentMessage, "document");
         const options2 = {
           url: value,
         };

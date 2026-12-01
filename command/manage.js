@@ -9,10 +9,10 @@ module.exports = {
   ownerOnly: true,
   async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
-    const value = args[0]?.toLowerCase();
+    const option = args[0]?.toLowerCase();
     const value2 = args[1]?.toLowerCase();
     try {
-      if (value === "toggle") {
+      if (option === "toggle") {
         if (!commandHandler.commands.has(value2)) {
           const content = {
             text: "❌ Command *" + value2 + "* not found.",
@@ -31,7 +31,7 @@ module.exports = {
         };
         return await sock.sendMessage(chatId, content, sendOptions);
       }
-      if (value === "alias") {
+      if (option === "alias") {
         const value3 = args[2]?.toLowerCase();
         if (!value2 || !value3) {
           const sendOptions = {

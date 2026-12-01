@@ -11,8 +11,8 @@ module.exports = {
   async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
     const prefix = config.prefix;
-    const arg = args[0];
-    if (!arg) {
+    const option = args[0];
+    if (!option) {
       const sendOptions = {
         quoted: msg,
       };
@@ -27,7 +27,7 @@ module.exports = {
         sendOptions,
       );
     }
-    if (arg.length > 3) {
+    if (option.length > 3) {
       const sendOptions = {
         quoted: msg,
       };
@@ -41,11 +41,11 @@ module.exports = {
     }
     try {
       const options = {
-        prefix: arg,
+        prefix: option,
       };
       await lightweightStore.saveSetting("global", "customPrefix", options);
-      config.prefix = arg;
-      config.prefixes = [arg];
+      config.prefix = option;
+      config.prefixes = [option];
       const sendOptions = {
         quoted: msg,
       };
@@ -54,9 +54,9 @@ module.exports = {
         {
           text:
             "✅ *Prefix changed to:* `" +
-            arg +
+            option +
             "`\n\nAll commands now use this prefix.\n" +
-            ("*Example:* " + arg + "menu\n\n") +
+            ("*Example:* " + option + "menu\n\n") +
             "_Note: This resets on bot restart unless set in your environment._",
         },
         sendOptions,

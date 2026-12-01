@@ -23,8 +23,8 @@ module.exports = {
   description: "Solve math problems",
   usage: ".math",
   initialized: false,
-  async handler(sock, quoted, args, arg) {
-    const { chatId } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId } = extra;
     if (options[chatId]) {
       return sock.sendMessage(
         chatId,
@@ -36,8 +36,8 @@ module.exports = {
         },
       );
     }
-    const value = args[0]?.toLowerCase();
-    if (!value || !(value in options22)) {
+    const option = args[0]?.toLowerCase();
+    if (!option || !(option in options22)) {
       const sendOptions = {
         quoted,
       };
@@ -52,7 +52,7 @@ module.exports = {
         sendOptions,
       );
     }
-    const value2 = fn(value);
+    const value2 = fn(option);
     const text =
       "▢ HOW MUCH IS IT *" +
       value2.str +

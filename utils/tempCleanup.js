@@ -2,11 +2,11 @@
 const fs = require("fs");
 const path = require("path");
 function fileHelper() {
-  const joinedPath = path.join(process.cwd(), "temp");
-  if (!fs.existsSync(joinedPath)) {
+  const dirPath = path.join(process.cwd(), "temp");
+  if (!fs.existsSync(dirPath)) {
     return;
   }
-  fs.readdir(joinedPath, (arg, args) => {
+  fs.readdir(dirPath, (arg, args) => {
     if (arg) {
       console.error("Error reading temp directory:", arg);
       return;
@@ -15,7 +15,7 @@ function fileHelper() {
     const now = Date.now();
     const count2 = 3600000;
     args.forEach((entry) => {
-      const joinedPath2 = path.join(joinedPath, entry);
+      const joinedPath2 = path.join(dirPath, entry);
       fs.stat(joinedPath2, (arg2, mtimeMs) => {
         if (arg2) {
           return;

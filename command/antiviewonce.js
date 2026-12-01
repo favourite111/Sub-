@@ -9,22 +9,22 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
 const dataFileResult = dataFile("antiviewonce.json");
-const joinedPath = path.join(process.cwd(), "temp");
+const dirPath = path.join(process.cwd(), "temp");
 const footer = config.footer;
 const ownerNumber = config.ownerNumber;
-if (!fs.existsSync(joinedPath)) {
-  fs.mkdirSync(joinedPath, {
+if (!fs.existsSync(dirPath)) {
+  fs.mkdirSync(dirPath, {
     recursive: true,
   });
 }
-async function fileHelper() {
+async function loadData() {
   try {
-    if (flag) {
-      const getSetting = await lightweightStore.getSetting("global", "antiviewonce");
+    if (useDatabase) {
+      const setting = await lightweightStore.getSetting("global", "antiviewonce");
       return (
-        getSetting || {
+        setting || {
           enabled: false,
         }
       );
@@ -42,12 +42,12 @@ async function fileHelper() {
     };
   }
 }
-async function fileHelper2(arg) {
+async function saveData(data) {
   try {
-    if (flag) {
-      await lightweightStore.saveSetting("global", "antiviewonce", arg);
+    if (useDatabase) {
+      await lightweightStore.saveSetting("global", "antiviewonce", data);
     } else {
-      fs.writeFileSync(dataFileResult, JSON.stringify(arg, null, 2));
+      fs.writeFileSync(dataFileResult, JSON.stringify(data, null, 2));
     }
   } catch (err) {
     console.error("Antiviewonce config save error:", err);
@@ -88,7 +88,7 @@ function fn(arg) {
 }
 async function handleViewOnceMessage(sock, msg) {
   try {
-    const enabled = await fileHelper();
+    const enabled = await loadData();
     if (msg.key?.fromMe) {
       return;
     }
@@ -137,7 +137,7 @@ async function handleViewOnceMessage(sock, msg) {
       return;
     }
     const remoteJid = msg.key?.participant || msg.key?.remoteJid;
-    const text = remoteJid?.split("@")[0] || "Unknown";
+    const number = remoteJid?.split("@")[0] || "Unknown";
     let ownerNumber2 = ownerNumber;
     if (!ownerNumber2.includes("@")) {
       ownerNumber2 = ownerNumber2.includes("@s.whatsapp.net")
@@ -145,9 +145,9 @@ async function handleViewOnceMessage(sock, msg) {
         : ownerNumber2 + "@s.whatsapp.net";
     }
     const remoteJid2 = msg.key?.remoteJid;
-    const value2 = remoteJid2?.endsWith("@g.us");
-    let value3 = value2 ? "Group" : "Private Chat";
-    if (value2) {
+    const isGroup = remoteJid2?.endsWith("@g.us");
+    let value3 = isGroup ? "Group" : "Private Chat";
+    if (isGroup) {
       try {
         const catchResult = await sock.groupMetadata(remoteJid2).catch(() => null);
         if (catchResult?.subject) {
@@ -157,9 +157,9 @@ async function handleViewOnceMessage(sock, msg) {
     }
     const caption =
       "*👁️ Anti-ViewOnce*\n\n" +
-      ("*From:* @" + text + "\n") +
+      ("*From:* @" + number + "\n") +
       ("*Chat:* " + value3 + "\n") +
-      ("*Type:* " + (value2 ? "Group" : "Private") + "\n") +
+      ("*Type:* " + (isGroup ? "Group" : "Private") + "\n") +
       ("*Time:* " + new Date().toLocaleString() + "\n\n") +
       ("> " + footer);
     const items = [remoteJid];
@@ -176,7 +176,7 @@ async function handleViewOnceMessage(sock, msg) {
           mentions: items,
         };
         await sock.sendMessage(ownerNumber2, options);
-        console.log("✅ View-once image from " + text + " forwarded to owner");
+        console.log("✅ View-once image from " + number + " forwarded to owner");
       } catch (err) {
         console.error("Error downloading image:", err);
       }
@@ -193,7 +193,7 @@ async function handleViewOnceMessage(sock, msg) {
           mentions: items,
         };
         await sock.sendMessage(ownerNumber2, options);
-        console.log("✅ View-once video from " + text + " forwarded to owner");
+        console.log("✅ View-once video from " + number + " forwarded to owner");
       } catch (err) {
         console.error("Error downloading video:", err);
       }
@@ -211,7 +211,7 @@ async function handleViewOnceMessage(sock, msg) {
           caption,
         };
         await sock.sendMessage(ownerNumber2, options);
-        console.log("✅ View-once audio from " + text + " forwarded to owner");
+        console.log("✅ View-once audio from " + number + " forwarded to owner");
       } catch (err) {
         console.error("Error downloading audio:", err);
       }
@@ -229,16 +229,16 @@ module.exports = {
   ownerOnly: true,
   async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
-    const enabled = await fileHelper();
-    const value = args[0]?.toLowerCase();
+    const enabled = await loadData();
+    const option = args[0]?.toLowerCase();
     let ownerNumber2 = config.ownerNumber;
     if (!ownerNumber2.includes("@")) {
       ownerNumber2 = ownerNumber2.includes("@s.whatsapp.net")
         ? ownerNumber2
         : ownerNumber2 + "@s.whatsapp.net";
     }
-    const value2 = ownerNumber2.split("@")[0];
-    if (!value) {
+    const number = ownerNumber2.split("@")[0];
+    if (!option) {
       const sendOptions = {
         quoted: msg,
       };
@@ -248,7 +248,7 @@ module.exports = {
           text:
             "*👁️ ANTI-VIEWONCE*\n\n" +
             ("*Status:* " + (enabled.enabled ? "✅ Enabled" : "❌ Disabled") + "\n") +
-            ("*Owner:* @" + value2 + "\n\n") +
+            ("*Owner:* @" + number + "\n\n") +
             "*Commands:*\n• *.antiviewonce on* — Enable\n• *.antiviewonce off* — Disable\n\nWhen enabled, all view-once images, videos, and voice notes sent in any chat will be:\n1️⃣ 👁️ Automatically reacted with 👁️ emoji\n2️⃣ 📨 Forwarded to the owner's inbox\n\n" +
             ("> " + footer),
           mentions: [ownerNumber2],
@@ -256,8 +256,8 @@ module.exports = {
         sendOptions,
       );
     }
-    if (value === "on" || value === "enable" || value === "true") {
-      await fileHelper2({
+    if (option === "on" || option === "enable" || option === "true") {
+      await saveData({
         enabled: true,
       });
       const sendOptions = {
@@ -268,15 +268,15 @@ module.exports = {
         {
           text:
             "✅ *Anti-ViewOnce enabled!*\n\nNow when someone sends a view-once message:\n• 👁️ Bot will react with 👁️ emoji\n" +
-            ("• 📨 Media will be forwarded to @" + value2 + "'s inbox\n\n") +
+            ("• 📨 Media will be forwarded to @" + number + "'s inbox\n\n") +
             ("> " + footer),
           mentions: [ownerNumber2],
         },
         sendOptions,
       );
     }
-    if (value === "off" || value === "disable" || value === "false") {
-      await fileHelper2({
+    if (option === "off" || option === "disable" || option === "false") {
+      await saveData({
         enabled: false,
       });
       const sendOptions = {
@@ -300,7 +300,7 @@ module.exports = {
     };
     return sock.sendMessage(chatId, content, sendOptions);
   },
-  loadConfig: fileHelper,
-  saveConfig: fileHelper2,
+  loadConfig: loadData,
+  saveConfig: saveData,
 };
 module.exports.handleViewOnceMessage = handleViewOnceMessage;

@@ -7,8 +7,8 @@ module.exports = {
   category: "games",
   description: "Start a trivia game or answer the question",
   usage: ".trivia [answer]",
-  async handler(sock, quoted, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId, channelInfo } = extra;
     if (args.length === 0) {
       if (options[chatId]) {
         const content = {

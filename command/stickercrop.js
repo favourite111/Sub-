@@ -6,17 +6,17 @@ const fs = require("fs");
 const path = require("path");
 const node_webpmux = require("node-webpmux");
 const crypto = require("crypto");
-async function stickercropFromBuffer(length, arg) {
-  const joinedPath = path.join(process.cwd(), "temp");
-  if (!fs.existsSync(joinedPath)) {
-    fs.mkdirSync(joinedPath, {
+async function stickercropFromBuffer(data, arg) {
+  const dirPath = path.join(process.cwd(), "temp");
+  if (!fs.existsSync(dirPath)) {
+    fs.mkdirSync(dirPath, {
       recursive: true,
     });
   }
-  const joinedPath2 = path.join(joinedPath, "cropbuf_" + Date.now());
-  const joinedPath3 = path.join(joinedPath, "cropbuf_out_" + Date.now() + ".webp");
-  fs.writeFileSync(joinedPath2, length);
-  const number = length.length / 1024;
+  const joinedPath2 = path.join(dirPath, "cropbuf_" + Date.now());
+  const joinedPath3 = path.join(dirPath, "cropbuf_out_" + Date.now() + ".webp");
+  fs.writeFileSync(joinedPath2, data);
+  const number = data.length / 1024;
   const flag = number > 5000;
   let command;
   if (arg) {
@@ -79,19 +79,19 @@ module.exports = {
   category: "stickers",
   description: "Crop image/video/sticker to circle sticker",
   usage: ".crop (reply to image/video/sticker)",
-  async handler(sock, message, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, message, args, extra) {
+    const { chatId, channelInfo } = extra;
     const message2 = message;
     let message3 = message;
     if (message.message?.extendedTextMessage?.contextInfo?.quotedMessage) {
       const contextInfo = message.message.extendedTextMessage.contextInfo;
-      const options = {
+      const messageKey = {
         remoteJid: chatId,
         id: contextInfo.stanzaId,
         participant: contextInfo.participant,
       };
       const pollMessage = {
-        key: options,
+        key: messageKey,
         message: contextInfo.quotedMessage,
       };
       message3 = pollMessage;
@@ -117,13 +117,13 @@ module.exports = {
         logger: undefined,
         reuploadRequest: sock.updateMediaMessage,
       };
-      const downloadMediaMessageResult = await downloadMediaMessage(
+      const mediaBuffer = await downloadMediaMessage(
         message3,
         "buffer",
         {},
         options,
       );
-      if (!downloadMediaMessageResult) {
+      if (!mediaBuffer) {
         const content = {
           text: "Failed to download media. Please try again.",
           ...channelInfo,
@@ -134,20 +134,20 @@ module.exports = {
         await sock.sendMessage(chatId, content, sendOptions);
         return;
       }
-      const joinedPath = path.join(process.cwd(), "temp");
-      if (!fs.existsSync(joinedPath)) {
-        fs.mkdirSync(joinedPath, {
+      const dirPath = path.join(process.cwd(), "temp");
+      if (!fs.existsSync(dirPath)) {
+        fs.mkdirSync(dirPath, {
           recursive: true,
         });
       }
-      const joinedPath2 = path.join(joinedPath, "temp_" + Date.now());
-      const joinedPath3 = path.join(joinedPath, "crop_" + Date.now() + ".webp");
-      fs.writeFileSync(joinedPath2, downloadMediaMessageResult);
+      const joinedPath2 = path.join(dirPath, "temp_" + Date.now());
+      const joinedPath3 = path.join(dirPath, "crop_" + Date.now() + ".webp");
+      fs.writeFileSync(joinedPath2, mediaBuffer);
       const value =
         stickerMessage.mimetype?.includes("gif") ||
         stickerMessage.mimetype?.includes("video") ||
         stickerMessage.seconds > 0;
-      const number = downloadMediaMessageResult.length / 1024;
+      const number = mediaBuffer.length / 1024;
       const flag = number > 5000;
       let command;
       if (value) {

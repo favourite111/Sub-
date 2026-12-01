@@ -145,9 +145,9 @@ const TelegraPh = (filePath) => {
   });
 };
 const buffergif = async (buffer) => {
-  const text = Math.random().toString(36);
-  const text2 = "./XeonMedia/trash/" + text + ".gif";
-  const text3 = "./XeonMedia/trash/" + text + ".mp4";
+  const picked = Math.random().toString(36);
+  const text2 = "./XeonMedia/trash/" + picked + ".gif";
+  const text3 = "./XeonMedia/trash/" + picked + ".mp4";
   fs.writeFileSync(text2, buffer);
   child_process.exec(
     "ffmpeg -i " +

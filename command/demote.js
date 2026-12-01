@@ -1,5 +1,5 @@
 // Powered by Mr Frank
-async function sendHelper(sock, arg, args, arg2) {
+async function sendHelper(sock, chatId, args, arg2) {
   try {
     if (!Array.isArray(args) || args.length === 0) {
       return;
@@ -37,7 +37,7 @@ async function sendHelper(sock, arg, args, arg2) {
       text: value2,
       mentions: mapped,
     };
-    await sock.sendMessage(arg, content);
+    await sock.sendMessage(chatId, content);
   } catch (err) {
     console.error("Error handling demotion event:", err);
     if (err.data === 429) {
@@ -93,12 +93,12 @@ module.exports = {
       await new Promise((resolve) => setTimeout(resolve, 1000));
       await sock.groupParticipantsUpdate(chatId, items, "demote");
       const allResult = await Promise.all(
-        items.map(async (item) => {
-          return "@" + item.split("@")[0];
+        items.map(async (senderId) => {
+          return "@" + senderId.split("@")[0];
         }),
       );
       await new Promise((resolve) => setTimeout(resolve, 1000));
-      const value =
+      const number =
         "*『 GROUP DEMOTION 』*\n\n" +
         ("👤 *Demoted User" + (items.length > 1 ? "s" : "") + ":*\n") +
         (allResult.map((item) => "• " + item).join("\n") + "\n\n") +
@@ -109,7 +109,7 @@ module.exports = {
           "\n\n") +
         ("📅 *Date:* " + new Date().toLocaleString());
       const content = {
-        text: value,
+        text: number,
         mentions: [...items, msg.key.participant || msg.key.remoteJid],
       };
       const sendOptions = {

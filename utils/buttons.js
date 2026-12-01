@@ -4,7 +4,7 @@ const path = require("path");
 const { dataFile } = require("./paths.js");
 const lightweightStore = require("./lightweight_store.js");
 const createRequireResult = require;
-const flag =
+const useDatabase =
   !!process.env.MONGO_URL ||
   !!process.env.POSTGRES_URL ||
   !!process.env.MYSQL_URL ||
@@ -13,9 +13,9 @@ const flag =
 const dataFileResult = dataFile("buttonmode.json");
 async function isButtonMode() {
   try {
-    if (flag) {
-      const getSettingResult = await lightweightStore.getSetting("global", "buttonmode");
-      return getSettingResult?.enabled === true;
+    if (useDatabase) {
+      const setting = await lightweightStore.getSetting("global", "buttonmode");
+      return setting?.enabled === true;
     }
     if (!fs.existsSync(dataFileResult)) {
       return false;
@@ -27,7 +27,7 @@ async function isButtonMode() {
 }
 async function setButtonMode(arg) {
   try {
-    if (flag) {
+    if (useDatabase) {
       const options = {
         enabled: arg,
       };
@@ -118,7 +118,7 @@ function listHelper2({ title, text, footer, buttons = [] }) {
     (footer ? "\n\n> " + footer : "")
   );
 }
-async function sendButtons(sock, arg, { title, text, footer, image, buttons = [] }, quoted) {
+async function sendButtons(sock, chatId, { title, text, footer, image, buttons = [] }, quoted) {
   const isButtonModeResult = await isButtonMode();
   const value = quoted
     ? {
@@ -138,12 +138,12 @@ async function sendButtons(sock, arg, { title, text, footer, image, buttons = []
         image,
         caption,
       };
-      await sock.sendMessage(arg, options, value);
+      await sock.sendMessage(chatId, options, value);
     } else {
       const content2 = {
         text: caption,
       };
-      await sock.sendMessage(arg, content2, value);
+      await sock.sendMessage(chatId, content2, value);
     }
     return;
   }
@@ -167,7 +167,7 @@ async function sendButtons(sock, arg, { title, text, footer, image, buttons = []
         : {}),
       buttons: value2,
     };
-    await sendButtons2(sock, arg, content);
+    await sendButtons2(sock, chatId, content);
   } catch (err) {
     console.error("[BUTTONS] gifted-btns error, falling back to plain text:", err.message);
     const content = {
@@ -187,22 +187,22 @@ async function sendButtons(sock, arg, { title, text, footer, image, buttons = []
         image,
         caption,
       };
-      await sock.sendMessage(arg, options, value2);
+      await sock.sendMessage(chatId, options, value2);
     } else {
       const content2 = {
         text: caption,
       };
-      await sock.sendMessage(arg, content2, value2);
+      await sock.sendMessage(chatId, content2, value2);
     }
   }
 }
-async function sendInteractiveMessage(sock, arg, text, quoted = {}) {
+async function sendInteractiveMessage(sock, chatId, data, quoted = {}) {
   try {
     const createRequireResultResult = createRequireResult("gifted-btns");
-    return await createRequireResultResult.sendInteractiveMessage(sock, arg, text, quoted);
+    return await createRequireResultResult.sendInteractiveMessage(sock, chatId, data, quoted);
   } catch (err) {
     console.error("[INTERACTIVE] gifted-btns error:", err.message);
-    const jsonString = text.text || JSON.stringify(text);
+    const jsonString = data.text || JSON.stringify(data);
     const value = quoted.quoted
       ? {
           quoted: quoted.quoted,
@@ -211,7 +211,7 @@ async function sendInteractiveMessage(sock, arg, text, quoted = {}) {
     const content = {
       text: jsonString,
     };
-    await sock.sendMessage(arg, content, value);
+    await sock.sendMessage(chatId, content, value);
   }
 }
 module.exports.isButtonMode = isButtonMode;

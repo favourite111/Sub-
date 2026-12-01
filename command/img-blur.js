@@ -46,7 +46,7 @@ module.exports = {
         })
         .toBuffer();
       const toBufferResult2 = await sharp(toBufferResult).blur(10).toBuffer();
-      const options = {
+      const newsletterInfo = {
         newsletterJid: "120363319098372999@newsletter",
         newsletterName: "MEGA MD",
         serverMessageId: -1,
@@ -54,7 +54,7 @@ module.exports = {
       const options2 = {
         forwardingScore: 1,
         isForwarded: true,
-        forwardedNewsletterMessageInfo: options,
+        forwardedNewsletterMessageInfo: newsletterInfo,
       };
       const options3 = {
         image: toBufferResult2,

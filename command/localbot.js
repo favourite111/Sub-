@@ -2,14 +2,14 @@
 const { dataFile } = require("../utils/paths.js");
 const lightweightStore = require("../utils/lightweight_store.js");
 const fs = require("fs");
-const flag =
+const useDatabase =
   !!process.env.MONGO_URL ||
   !!process.env.POSTGRES_URL ||
   !!process.env.MYSQL_URL ||
   !!process.env.DB_URL;
-const map = new Map();
+const cache = new Map();
 const dataFileResult = dataFile("autoreplies.json");
-const callback = (length) => length[Math.floor(Math.random() * length.length)];
+const picked = (length) => length[Math.floor(Math.random() * length.length)];
 const callback2 = (toLowerCase) => toLowerCase.toLowerCase().trim();
 function fn(arg, some) {
   const callback2Result = callback2(arg);
@@ -17,11 +17,11 @@ function fn(arg, some) {
     typeof item === "string" ? callback2Result.includes(item) : item.test(callback2Result),
   );
 }
-async function fileHelper() {
+async function loadData() {
   try {
-    if (flag) {
-      const getSettingResult = await lightweightStore.getSetting("global", "autoreplies");
-      return getSettingResult?.replies || [];
+    if (useDatabase) {
+      const setting = await lightweightStore.getSetting("global", "autoreplies");
+      return setting?.replies || [];
     }
     if (fs.existsSync(dataFileResult)) {
       const parsed = JSON.parse(fs.readFileSync(dataFileResult, "utf-8"));
@@ -32,7 +32,7 @@ async function fileHelper() {
 }
 async function fn2(arg, arg2) {
   const callback2Result = callback2(arg);
-  for (const value of await fileHelper()) {
+  for (const value of await loadData()) {
     const lower = value.trigger.toLowerCase();
     const value2 = value.exactMatch ? callback2Result === lower : callback2Result.includes(lower);
     if (value2) {
@@ -498,13 +498,13 @@ async function fn4(arg, arg2) {
   const matchResult = callback2Result.match(/born in (\d{4})|birth year.?(\d{4})/);
   if (matchResult) {
     const number = parseInt(matchResult[1] || matchResult[2], 10);
-    const value = new Date().getFullYear() - number;
-    if (value > 0 && value < 150) {
+    const date = new Date().getFullYear() - number;
+    if (date > 0 && date < 150) {
       return (
         "🎂 If you were born in *" +
         number +
         "*, you are *" +
-        value +
+        date +
         " years old* in " +
         new Date().getFullYear() +
         "!"
@@ -519,10 +519,10 @@ async function fn4(arg, arg2) {
   }
   for (const value of items) {
     if (fn(arg, value.patterns)) {
-      return callback(value.responses).replace("{name}", arg2);
+      return picked(value.responses).replace("{name}", arg2);
     }
   }
-  return callback([
+  return picked([
     "Hmm, I'm not sure about that! 🤔 Try asking differently.",
     "I didn't quite catch that! Could you rephrase? 🙏",
     "That's beyond me right now! Try `.chatbot` for AI-powered answers 🤖",
@@ -535,12 +535,12 @@ module.exports = {
   category: "ai",
   description: "Built-in offline chatbot — no internet, no API, instant responses",
   usage: ".localbot on/off\n.localbot <message>",
-  async handler(sock, pushName, args, arg) {
-    const { chatId, channelInfo, senderId } = arg;
-    const value = (pushName.pushName || senderId.split("@")[0] || "there").split(" ")[0];
-    const value2 = args[0]?.toLowerCase();
-    if (value2 === "on") {
-      map.set(chatId, {
+  async handler(sock, pushName, args, extra) {
+    const { chatId, channelInfo, senderId } = extra;
+    const number = (pushName.pushName || senderId.split("@")[0] || "there").split(" ")[0];
+    const option = args[0]?.toLowerCase();
+    if (option === "on") {
+      cache.set(chatId, {
         enabled: true,
         lastActivity: Date.now(),
       });
@@ -556,8 +556,8 @@ module.exports = {
         sendOptions,
       );
     }
-    if (value2 === "off") {
-      map.delete(chatId);
+    if (option === "off") {
+      cache.delete(chatId);
       const content = {
         text: "🤖 Local Bot *deactivated*.\nUse `.localbot on` to reactivate.",
         ...channelInfo,
@@ -567,8 +567,8 @@ module.exports = {
       };
       return await sock.sendMessage(chatId, content, sendOptions);
     }
-    if (value2 === "status") {
-      const cached = map.get(chatId);
+    if (option === "status") {
+      const cached = cache.get(chatId);
       const content = {
         text: "🤖 Local Bot: " + (cached?.enabled ? "🟢 *Active*" : "🔴 *Inactive*"),
         ...channelInfo,
@@ -580,7 +580,7 @@ module.exports = {
     }
     const trimmed = args.join(" ").trim();
     if (!trimmed) {
-      const cached = map.get(chatId);
+      const cached = cache.get(chatId);
       const sendOptions = {
         quoted: pushName,
       };
@@ -605,39 +605,39 @@ module.exports = {
     await sock.sendMessage(
       chatId,
       {
-        text: await fn4(trimmed, value),
+        text: await fn4(trimmed, number),
         ...channelInfo,
       },
       sendOptions,
     );
   },
 };
-async function handleLocalBotMessage(sock, pushName, arg, trim, split, arg2) {
-  const cached = map.get(arg);
+async function handleLocalBotMessage(sock, pushName, chatId, text, senderId, arg2) {
+  const cached = cache.get(chatId);
   if (!cached?.enabled) {
     return false;
   }
-  if (!trim || /^[.!/]/.test(trim.trim())) {
+  if (!text || /^[.!/]/.test(text.trim())) {
     return false;
   }
   if (Date.now() - cached.lastActivity > 86400000) {
-    map.delete(arg);
+    cache.delete(chatId);
     return false;
   }
   cached.lastActivity = Date.now();
   try {
-    const value = (pushName.pushName || split.split("@")[0] || "there").split(" ")[0];
-    await sock.presenceSubscribe(arg);
-    await sock.sendPresenceUpdate("composing", arg);
+    const number = (pushName.pushName || senderId.split("@")[0] || "there").split(" ")[0];
+    await sock.presenceSubscribe(chatId);
+    await sock.sendPresenceUpdate("composing", chatId);
     await new Promise((resolve) => setTimeout(resolve, 600 + Math.random() * 1000));
-    await sock.sendPresenceUpdate("paused", arg);
+    await sock.sendPresenceUpdate("paused", chatId);
     const sendOptions = {
       quoted: pushName,
     };
     await sock.sendMessage(
-      arg,
+      chatId,
       {
-        text: await fn4(trim, value),
+        text: await fn4(text, number),
         ...arg2,
       },
       sendOptions,

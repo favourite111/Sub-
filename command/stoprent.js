@@ -6,14 +6,14 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
-async function fileHelper(arg) {
-  if (flag) {
-    await lightweightStore.saveSetting("clones", arg, null);
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
+async function fileHelper(data) {
+  if (useDatabase) {
+    await lightweightStore.saveSetting("clones", data, null);
   } else {
-    const joinedPath = path.join(process.cwd(), "session", "clones", arg);
-    if (fs.existsSync(joinedPath)) {
-      fs.rmSync(joinedPath, {
+    const dirPath = path.join(process.cwd(), "session", "clones", data);
+    if (fs.existsSync(dirPath)) {
+      fs.rmSync(dirPath, {
         recursive: true,
         force: true,
       });
@@ -21,17 +21,17 @@ async function fileHelper(arg) {
   }
 }
 async function fileHelper2() {
-  if (flag) {
+  if (useDatabase) {
     const options = (await lightweightStore.getAllSettings("clones")) || {};
     return Object.entries(options)
       .filter(([key, value]) => value && value.status)
       .map(([item]) => item);
   } else {
-    const joinedPath = path.join(process.cwd(), "session", "clones");
-    if (!fs.existsSync(joinedPath)) {
+    const dirPath = path.join(process.cwd(), "session", "clones");
+    if (!fs.existsSync(dirPath)) {
       return [];
     }
-    return fs.readdirSync(joinedPath);
+    return fs.readdirSync(dirPath);
   }
 }
 async function fn() {
@@ -47,8 +47,8 @@ module.exports = {
   description: "Stop a specific sub-bot or all sub-bots",
   usage: ".stoprent [number/all]",
   ownerOnly: true,
-  async handler(sock, quoted, arg, arg2) {
-    const { chatId } = arg2;
+  async handler(sock, quoted, args, extra) {
+    const { chatId } = extra;
     if (!global.conns || global.conns.length === 0) {
       const sendOptions = {
         quoted,
@@ -61,7 +61,7 @@ module.exports = {
         sendOptions,
       );
     }
-    if (!arg[0]) {
+    if (!args[0]) {
       const sendOptions = {
         quoted,
       };
@@ -73,7 +73,7 @@ module.exports = {
         sendOptions,
       );
     }
-    if (arg[0].toLowerCase() === "all") {
+    if (args[0].toLowerCase() === "all") {
       let count = 0;
       for (const value of global.conns) {
         try {
@@ -85,20 +85,20 @@ module.exports = {
         }
       }
       global.conns = [];
-      if (flag) {
+      if (useDatabase) {
         try {
           await fn();
         } catch (err) {
           console.error("Error deleting clone sessions:", err.message);
         }
       } else {
-        const joinedPath = path.join(process.cwd(), "session", "clones");
-        if (fs.existsSync(joinedPath)) {
-          fs.rmSync(joinedPath, {
+        const dirPath = path.join(process.cwd(), "session", "clones");
+        if (fs.existsSync(dirPath)) {
+          fs.rmSync(dirPath, {
             recursive: true,
             force: true,
           });
-          fs.mkdirSync(joinedPath, {
+          fs.mkdirSync(dirPath, {
             recursive: true,
           });
         }
@@ -112,12 +112,12 @@ module.exports = {
           text:
             "✅ All sub-bots have been stopped and removed.\n\n" +
             ("Stopped: " + count + "\n") +
-            ("Storage: " + (flag ? "Database cleared" : "Files deleted")),
+            ("Storage: " + (useDatabase ? "Database cleared" : "Files deleted")),
         },
         sendOptions,
       );
     }
-    const value = parseInt(arg[0], 10) - 1;
+    const value = parseInt(args[0], 10) - 1;
     if (isNaN(value) || !global.conns[value]) {
       const sendOptions = {
         quoted,
@@ -136,7 +136,7 @@ module.exports = {
       const value3 = id.split(":")[0];
       await value2.logout();
       global.conns.splice(value, 1);
-      if (flag) {
+      if (useDatabase) {
         const options = (await lightweightStore.getAllSettings("clones")) || {};
         for (const [item, item2] of Object.entries(options)) {
           if (item2 && item2.userNumber === value3) {
@@ -145,16 +145,16 @@ module.exports = {
           }
         }
       } else {
-        const joinedPath = path.join(process.cwd(), "session", "clones");
-        if (fs.existsSync(joinedPath)) {
-          const readdirSyncResult = fs.readdirSync(joinedPath);
-          for (const value4 of readdirSyncResult) {
-            const joinedPath2 = path.join(joinedPath, value4, "session.json");
-            if (fs.existsSync(joinedPath2)) {
+        const dirPath = path.join(process.cwd(), "session", "clones");
+        if (fs.existsSync(dirPath)) {
+          const files = fs.readdirSync(dirPath);
+          for (const value4 of files) {
+            const filePath = path.join(dirPath, value4, "session.json");
+            if (fs.existsSync(filePath)) {
               try {
-                const parsed = JSON.parse(fs.readFileSync(joinedPath2, "utf-8"));
+                const parsed = JSON.parse(fs.readFileSync(filePath, "utf-8"));
                 if (parsed.userNumber === value3) {
-                  fs.rmSync(path.join(joinedPath, value4), {
+                  fs.rmSync(path.join(dirPath, value4), {
                     recursive: true,
                     force: true,
                   });
@@ -177,7 +177,7 @@ module.exports = {
             "✅ Stopped and removed sub-bot: @" +
             value3 +
             "\n\n" +
-            ("Storage: " + (flag ? "Database cleared" : "Files deleted")),
+            ("Storage: " + (useDatabase ? "Database cleared" : "Files deleted")),
           mentions: [id],
         },
         sendOptions,

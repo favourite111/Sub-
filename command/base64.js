@@ -31,8 +31,8 @@ module.exports = {
           sendOptions,
         );
       }
-      const text2 = Buffer.from(text, "utf-8").toString("base64");
-      const text3 = "*🔗 Base64 Encoded:*\n\n" + text2;
+      const buffer = Buffer.from(text, "utf-8").toString("base64");
+      const text3 = "*🔗 Base64 Encoded:*\n\n" + buffer;
       const content = {
         text: text3,
       };

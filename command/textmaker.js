@@ -27,11 +27,11 @@ module.exports = {
   category: "menu",
   description: "Generate styled text with various effects",
   usage: ".ephoto <type> <text>",
-  async handler(sock, key, args) {
-    const remoteJid = key.key.remoteJid;
-    const search = args[0]?.toLowerCase();
+  async handler(sock, msg, args) {
+    const remoteJid = msg.key.remoteJid;
+    const option = args[0]?.toLowerCase();
     const joined = args.slice(1).join(" ");
-    if (!search || !items.includes(search) || !joined) {
+    if (!option || !items.includes(option) || !joined) {
       let text =
         "✨🎨 *EPHOTO TEXT MAKER* 🎨✨\n━━━━━━━━━━━━━━━━━━━\n🖌️ *Create stunning text styles*\n⚡ Fast • Stylish • HD Effects\n\n📌 *Usage*\n👉 *.ephoto <type> <text>*\n📖 Example:\n👉 *.ephoto metallic Hello*\n\n━━━━━━━━━━━━━━━━━━━\n🎭 *AVAILABLE STYLES*\n";
       items.forEach((entry, entry2) => {
@@ -44,13 +44,13 @@ module.exports = {
         text,
       };
       const sendOptions = {
-        quoted: key,
+        quoted: msg,
       };
       return await sock.sendMessage(remoteJid, content, sendOptions);
     }
     try {
       let value;
-      switch (search) {
+      switch (option) {
         case "metallic":
           value = "https://en.ephoto360.com/impressive-decorative-3d-metal-text-effect-798.html";
           break;
@@ -121,7 +121,7 @@ module.exports = {
         caption: "🔥 *GENERATED SUCCESSFULLY* 🔥\n✨ " + config.footer,
       };
       const sendOptions = {
-        quoted: key,
+        quoted: msg,
       };
       await sock.sendMessage(remoteJid, options2, sendOptions);
     } catch (err) {
@@ -130,7 +130,7 @@ module.exports = {
         text: "❌ *Generation Failed*\nReason: " + err.message,
       };
       const sendOptions = {
-        quoted: key,
+        quoted: msg,
       };
       await sock.sendMessage(remoteJid, content, sendOptions);
     }

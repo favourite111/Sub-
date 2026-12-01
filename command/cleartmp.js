@@ -10,18 +10,18 @@ function fileHelper(filePath) {
         message: "Directory not found: " + path.basename(filePath),
       };
     }
-    const readdirSyncResult = fs.readdirSync(filePath);
+    const files = fs.readdirSync(filePath);
     let count = 0;
-    for (const value of readdirSyncResult) {
-      const joinedPath = path.join(filePath, value);
-      const lstatSyncResult = fs.lstatSync(joinedPath);
+    for (const value of files) {
+      const dirPath = path.join(filePath, value);
+      const lstatSyncResult = fs.lstatSync(dirPath);
       if (lstatSyncResult.isDirectory()) {
-        fs.rmSync(joinedPath, {
+        fs.rmSync(dirPath, {
           recursive: true,
           force: true,
         });
       } else {
-        fs.unlinkSync(joinedPath);
+        fs.unlinkSync(dirPath);
       }
       count++;
     }
@@ -39,15 +39,15 @@ function fileHelper(filePath) {
   }
 }
 async function listHelper() {
-  const joinedPath = path.join(process.cwd(), "tmp");
+  const dirPath = path.join(process.cwd(), "tmp");
   const joinedPath2 = path.join(process.cwd(), "temp");
-  const items = [fileHelper(joinedPath), fileHelper(joinedPath2)];
+  const items = [fileHelper(dirPath), fileHelper(joinedPath2)];
   const everyResult = items.every((item) => item.success);
   const reduceResult = items.reduce(
     (accumulator, accumulator2) => accumulator + (accumulator2.count || 0),
     0,
   );
-  const joined = items.map((item) => item.message).join(" | ");
+  const joined = items.map((msg) => msg.message).join(" | ");
   const options = {
     success: everyResult,
     message: joined,

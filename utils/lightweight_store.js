@@ -55,12 +55,12 @@ try {
 } catch (err) {}
 const count2 = 2592000000;
 const count3 = 3600000;
-const callback = (arg) => {
+const callback = (data) => {
   try {
-    return zlib.deflateSync(JSON.stringify(arg));
+    return zlib.deflateSync(JSON.stringify(data));
   } catch (err) {
     console.error("[STORE] Compression error:", err.message);
-    return Buffer.from(JSON.stringify(arg));
+    return Buffer.from(JSON.stringify(data));
   }
 };
 const callback2 = (toString) => {
@@ -75,14 +75,14 @@ const callback2 = (toString) => {
     }
   }
 };
-function fn(arg) {
+function fn(msg) {
   const pollMessage = {
-    key: arg.key,
-    message: arg.message,
-    messageTimestamp: arg.messageTimestamp,
-    participant: arg.participant,
-    pushName: arg.pushName,
-    broadcast: arg.broadcast,
+    key: msg.key,
+    message: msg.message,
+    messageTimestamp: msg.messageTimestamp,
+    participant: msg.participant,
+    pushName: msg.pushName,
+    broadcast: msg.broadcast,
   };
   return pollMessage;
 }
@@ -537,8 +537,8 @@ if (MONGO_URL) {
           };
           const found = await modelResult6.find(options24);
           const options25 = {};
-          found.forEach((entry) => {
-            options25[entry.key] = entry.value;
+          found.forEach((msg) => {
+            options25[msg.key] = msg.value;
           });
           return options25;
         } catch (err) {
@@ -944,14 +944,14 @@ if (text3 === "memory" && POSTGRES_URL) {
           console.error("[POSTGRES] Delete chat error:", err.message);
         }
       },
-      async saveSetting(arg, arg2, arg3) {
+      async saveSetting(arg, arg2, data) {
         try {
           await this.init();
           const connectResult = await pool.connect();
           try {
             await connectResult.query(
               "INSERT INTO settings(chat_id, key, value, ts) VALUES($1, $2, $3, $4)\n               ON CONFLICT (chat_id, key) DO UPDATE SET value=$3, ts=$4",
-              [arg, arg2, JSON.stringify(arg3), Date.now()],
+              [arg, arg2, JSON.stringify(data), Date.now()],
             );
           } finally {
             connectResult.release();
@@ -992,8 +992,8 @@ if (text3 === "memory" && POSTGRES_URL) {
               [arg],
             );
             const options5 = {};
-            queryResult.rows.forEach((entry) => {
-              options5[entry.key] = JSON.parse(entry.value);
+            queryResult.rows.forEach((msg) => {
+              options5[msg.key] = JSON.parse(msg.value);
             });
             return options5;
           } finally {
@@ -1313,12 +1313,12 @@ if (text3 === "memory" && MYSQL_URL) {
           console.error("[MYSQL] Delete chat error:", err.message);
         }
       },
-      async saveSetting(arg, arg2, arg3) {
+      async saveSetting(arg, arg2, data) {
         try {
           const getConnResult = await this.getConn();
           await getConnResult.execute(
             "INSERT INTO settings(chat_id, `key`, value, ts) VALUES(?, ?, ?, ?)\n             ON DUPLICATE KEY UPDATE value=VALUES(value), ts=VALUES(ts)",
-            [arg, arg2, JSON.stringify(arg3), Date.now()],
+            [arg, arg2, JSON.stringify(data), Date.now()],
           );
         } catch (err) {
           console.error("[MYSQL] Save setting error:", err.message);
@@ -1349,8 +1349,8 @@ if (text3 === "memory" && MYSQL_URL) {
             [arg],
           );
           const options4 = {};
-          item.forEach((entry) => {
-            options4[entry.key] = JSON.parse(entry.value);
+          item.forEach((msg) => {
+            options4[msg.key] = JSON.parse(msg.value);
           });
           return options4;
         } catch (err) {
@@ -1681,9 +1681,9 @@ if (text3 === "memory" && DB_URL) {
           console.error("[SQLITE] Delete chat error:", err.message);
         }
       },
-      saveSetting(arg, arg2, arg3) {
+      saveSetting(arg, arg2, data) {
         try {
-          prepareResult20.run(arg, arg2, JSON.stringify(arg3), Date.now());
+          prepareResult20.run(arg, arg2, JSON.stringify(data), Date.now());
         } catch (err) {
           console.error("[SQLITE] Save setting error:", err.message);
         }
@@ -1705,8 +1705,8 @@ if (text3 === "memory" && DB_URL) {
         try {
           const allResult = prepareResult22.all(arg);
           const options4 = {};
-          allResult.forEach((entry) => {
-            options4[entry.key] = JSON.parse(entry.value);
+          allResult.forEach((msg) => {
+            options4[msg.key] = JSON.parse(msg.value);
           });
           return options4;
         } catch (err) {
@@ -1747,7 +1747,7 @@ if (text3 === "memory" && DB_URL) {
 if (text3 === "memory") {
   value("store", "Using JSON - Max " + options2.memory + " messages per chat");
 }
-const options4 = {
+const setting = {
   messages: {},
   contacts: {},
   chats: {},
@@ -1985,7 +1985,7 @@ const options4 = {
   },
   async loadMessage(arg, arg2) {
     if (text3 === "memory") {
-      const value3 = this.messages[arg]?.find((key) => key.key.id === arg2) || null;
+      const value3 = this.messages[arg]?.find((msg) => msg.key.id === arg2) || null;
       return value3;
     } else {
       try {
@@ -1996,7 +1996,7 @@ const options4 = {
       }
     }
   },
-  async saveSetting(arg, arg2, arg3) {
+  async saveSetting(data, arg2, arg3) {
     if (text3 === "memory") {
       const text4 = "./data";
       if (!fs.existsSync(text4)) {
@@ -2004,15 +2004,15 @@ const options4 = {
           recursive: true,
         });
       }
-      const joinedPath = path.join(text4, arg2 + ".json");
+      const dirPath = path.join(text4, arg2 + ".json");
       try {
-        fs.writeFileSync(joinedPath, JSON.stringify(arg3, null, 2));
+        fs.writeFileSync(dirPath, JSON.stringify(arg3, null, 2));
       } catch (err) {
         console.error("[STORE] Failed to save setting " + arg2 + ":", err.message);
       }
     } else {
       try {
-        await options3[text3].saveSetting(arg, arg2, arg3);
+        await options3[text3].saveSetting(data, arg2, arg3);
       } catch (err) {
         console.error("[STORE] Failed to save setting " + arg2 + ":", err.message);
       }
@@ -2021,10 +2021,10 @@ const options4 = {
   async getSetting(arg, arg2) {
     if (text3 === "memory") {
       const text4 = "./data";
-      const joinedPath = path.join(text4, arg2 + ".json");
+      const dirPath = path.join(text4, arg2 + ".json");
       try {
-        if (fs.existsSync(joinedPath)) {
-          const parsed = JSON.parse(fs.readFileSync(joinedPath, "utf-8"));
+        if (fs.existsSync(dirPath)) {
+          const parsed = JSON.parse(fs.readFileSync(dirPath, "utf-8"));
           if (parsed.enabled !== undefined) {
             return parsed;
           }
@@ -2061,14 +2061,14 @@ const options4 = {
       const options5 = {};
       try {
         if (fs.existsSync(text4)) {
-          const filtered = fs.readdirSync(text4).filter((item) => item.endsWith(".json"));
+          const filtered = fs.readdirSync(text4).filter((senderId) => senderId.endsWith(".json"));
           for (const value3 of filtered) {
             const baseName = path.basename(value3, ".json");
             if (baseName === "messageCount" || baseName === "owner") {
               continue;
             }
-            const joinedPath = path.join(text4, value3);
-            const parsed = JSON.parse(fs.readFileSync(joinedPath, "utf-8"));
+            const dirPath = path.join(text4, value3);
+            const parsed = JSON.parse(fs.readFileSync(dirPath, "utf-8"));
             if (parsed[arg]) {
               options5[baseName] = parsed[arg];
             }
@@ -2236,15 +2236,15 @@ if (text3 !== "memory") {
 }
 if (text3 === "memory") {
   setInterval(() => {
-    options4.writeToFile();
+    setting.writeToFile();
   }, 300000);
 }
 setInterval(() => {
-  if (options4.chats) {
+  if (setting.chats) {
     let count4 = 0;
-    Object.keys(options4.chats).forEach((entry) => {
-      if (options4.chats[entry].messages) {
-        delete options4.chats[entry].messages;
+    Object.keys(setting.chats).forEach((entry) => {
+      if (setting.chats[entry].messages) {
+        delete setting.chats[entry].messages;
         count4++;
       }
     });
@@ -2260,7 +2260,7 @@ const callback3 = async (arg) => {
     value2 = null;
   }
   if (text3 === "memory") {
-    options4.writeToFile();
+    setting.writeToFile();
   }
   if (text3 !== "memory" && options3[text3].close) {
     try {
@@ -2281,16 +2281,16 @@ process.on("SIGTERM", async () => {
 });
 process.on("beforeExit", async () => {
   if (text3 === "memory") {
-    options4.writeToFile();
+    setting.writeToFile();
   }
 });
 process.on("uncaughtException", (eventHandler) => {
   console.error("[STORE] Uncaught exception:", eventHandler);
   if (text3 === "memory") {
-    options4.writeToFile();
+    setting.writeToFile();
   }
 });
 process.on("unhandledRejection", (eventHandler, eventHandler2) => {
   console.error("[STORE] Unhandled rejection at:", eventHandler2, "reason:", eventHandler);
 });
-module.exports = options4;
+module.exports = setting;

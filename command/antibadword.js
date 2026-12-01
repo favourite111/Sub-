@@ -1,21 +1,21 @@
 // Powered by Mr Frank
 const lightweightStore = require("../utils/lightweight_store.js");
 async function fn(arg) {
-  const getSetting = await lightweightStore.getSetting(arg, "antibadword");
+  const setting = await lightweightStore.getSetting(arg, "antibadword");
   return (
-    getSetting || {
+    setting || {
       enabled: false,
       words: [],
     }
   );
 }
-async function fn2(arg, arg2) {
-  await lightweightStore.saveSetting(arg, "antibadword", arg2);
+async function fn2(data, arg2) {
+  await lightweightStore.saveSetting(data, "antibadword", arg2);
 }
-async function handleAntiBadwordCommand(sock, arg, quoted, trim) {
-  const parts = trim.trim().toLowerCase().split(/\s+/);
+async function handleAntiBadwordCommand(sock, chatId, quoted, text) {
+  const parts = text.trim().toLowerCase().split(/\s+/);
   const part = parts[0];
-  const value = await fn(arg);
+  const value = await fn(chatId);
   if (!part || part === "status") {
     const value2 = value.enabled ? "✅ Enabled" : "❌ Disabled";
     const count = value.words?.length || 0;
@@ -23,7 +23,7 @@ async function handleAntiBadwordCommand(sock, arg, quoted, trim) {
       quoted,
     };
     await sock.sendMessage(
-      arg,
+      chatId,
       {
         text:
           "*Anti-Badword Status*\n\n" +
@@ -37,12 +37,12 @@ async function handleAntiBadwordCommand(sock, arg, quoted, trim) {
   }
   if (part === "on") {
     value.enabled = true;
-    await fn2(arg, value);
+    await fn2(chatId, value);
     const sendOptions = {
       quoted,
     };
     await sock.sendMessage(
-      arg,
+      chatId,
       {
         text: "✅ *Anti-Badword Enabled*\n\nMessages with blocked words will be deleted.",
       },
@@ -52,12 +52,12 @@ async function handleAntiBadwordCommand(sock, arg, quoted, trim) {
   }
   if (part === "off") {
     value.enabled = false;
-    await fn2(arg, value);
+    await fn2(chatId, value);
     const sendOptions = {
       quoted,
     };
     await sock.sendMessage(
-      arg,
+      chatId,
       {
         text: "❌ *Anti-Badword Disabled*\n\nBadword filter is now inactive.",
       },
@@ -72,7 +72,7 @@ async function handleAntiBadwordCommand(sock, arg, quoted, trim) {
         quoted,
       };
       await sock.sendMessage(
-        arg,
+        chatId,
         {
           text: "❌ *Please specify a word to add*\n\nExample: `.antibadword add badword`",
         },
@@ -90,11 +90,11 @@ async function handleAntiBadwordCommand(sock, arg, quoted, trim) {
       const sendOptions = {
         quoted,
       };
-      await sock.sendMessage(arg, content, sendOptions);
+      await sock.sendMessage(chatId, content, sendOptions);
       return;
     }
     value.words.push(trimmed);
-    await fn2(arg, value);
+    await fn2(chatId, value);
     const content = {
       text:
         '✅ *Word Added*\n\nAdded "' +
@@ -105,7 +105,7 @@ async function handleAntiBadwordCommand(sock, arg, quoted, trim) {
     const sendOptions = {
       quoted,
     };
-    await sock.sendMessage(arg, content, sendOptions);
+    await sock.sendMessage(chatId, content, sendOptions);
     return;
   }
   if (part === "remove" || part === "delete" || part === "del") {
@@ -115,7 +115,7 @@ async function handleAntiBadwordCommand(sock, arg, quoted, trim) {
         quoted,
       };
       await sock.sendMessage(
-        arg,
+        chatId,
         {
           text: "❌ *Please specify a word to remove*\n\nExample: `.antibadword remove badword`",
         },
@@ -130,11 +130,11 @@ async function handleAntiBadwordCommand(sock, arg, quoted, trim) {
       const sendOptions = {
         quoted,
       };
-      await sock.sendMessage(arg, content, sendOptions);
+      await sock.sendMessage(chatId, content, sendOptions);
       return;
     }
     value.words = value.words.filter((item) => item !== trimmed);
-    await fn2(arg, value);
+    await fn2(chatId, value);
     const content = {
       text:
         '✅ *Word Removed*\n\nRemoved "' +
@@ -145,7 +145,7 @@ async function handleAntiBadwordCommand(sock, arg, quoted, trim) {
     const sendOptions = {
       quoted,
     };
-    await sock.sendMessage(arg, content, sendOptions);
+    await sock.sendMessage(chatId, content, sendOptions);
     return;
   }
   if (part === "list") {
@@ -154,7 +154,7 @@ async function handleAntiBadwordCommand(sock, arg, quoted, trim) {
         quoted,
       };
       await sock.sendMessage(
-        arg,
+        chatId,
         {
           text: "📝 *Blocked Words List*\n\nNo words are currently blocked.\n\nUse `.antibadword add <word>` to add words.",
         },
@@ -169,14 +169,14 @@ async function handleAntiBadwordCommand(sock, arg, quoted, trim) {
     const sendOptions = {
       quoted,
     };
-    await sock.sendMessage(arg, content, sendOptions);
+    await sock.sendMessage(chatId, content, sendOptions);
     return;
   }
   const sendOptions = {
     quoted,
   };
   await sock.sendMessage(
-    arg,
+    chatId,
     {
       text: "❌ *Invalid action*\n\nUse:\n• `.antibadword on/off`\n• `.antibadword add <word>`\n• `.antibadword remove <word>`\n• `.antibadword list`",
     },

@@ -7,13 +7,13 @@ const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
 const DB_URL = process.env.DB_URL;
-const flag = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
+const useDatabase = !!MONGO_URL || !!POSTGRES_URL || !!MYSQL_URL || !!DB_URL;
 const dataFileResult = dataFile("schedules.json");
 async function loadSchedules() {
   try {
-    if (flag) {
-      const getSetting = await lightweightStore.getSetting("global", "schedules");
-      return getSetting || [];
+    if (useDatabase) {
+      const setting = await lightweightStore.getSetting("global", "schedules");
+      return setting || [];
     } else {
       if (!fs.existsSync(dataFileResult)) {
         const dirnameResult = path.dirname(dataFileResult);
@@ -30,11 +30,11 @@ async function loadSchedules() {
     return [];
   }
 }
-async function saveSchedules(arg) {
-  if (flag) {
-    await lightweightStore.saveSetting("global", "schedules", arg);
+async function saveSchedules(data) {
+  if (useDatabase) {
+    await lightweightStore.saveSetting("global", "schedules", data);
   } else {
-    fs.writeFileSync(dataFileResult, JSON.stringify(arg, null, 2));
+    fs.writeFileSync(dataFileResult, JSON.stringify(data, null, 2));
   }
 }
 function generateId() {
@@ -106,7 +106,7 @@ function startSchedulerEngine(sock) {
       for (const value of loadSchedulesResult) {
         if (now >= value.sendAt) {
           try {
-            const options = {
+            const newsletterInfo = {
               newsletterJid: "120363319098372999@newsletter",
               newsletterName: "MEGA MD",
               serverMessageId: -1,
@@ -114,7 +114,7 @@ function startSchedulerEngine(sock) {
             const options2 = {
               forwardingScore: 1,
               isForwarded: true,
-              forwardedNewsletterMessageInfo: options,
+              forwardedNewsletterMessageInfo: newsletterInfo,
             };
             await sock.sendMessage(value.chatId, {
               text: value.message,
@@ -162,7 +162,7 @@ module.exports = {
         sendOptions,
       );
     }
-    const arg = args[0];
+    const option = args[0];
     const trimmed = args.slice(1).join(" ").trim();
     if (!trimmed) {
       const content = {
@@ -174,11 +174,11 @@ module.exports = {
       };
       return await sock.sendMessage(chatId, content, sendOptions);
     }
-    const parseTimeResult = parseTime(arg);
+    const parseTimeResult = parseTime(option);
     if (!parseTimeResult) {
       const content = {
         text:
-          "❌ Invalid time format: *" + arg + "*\n\nValid: `10m` `2h` `1h30m` `14:30` `10:30am`",
+          "❌ Invalid time format: *" + option + "*\n\nValid: `10m` `2h` `1h30m` `14:30` `10:30am`",
         ...options,
       };
       const sendOptions = {

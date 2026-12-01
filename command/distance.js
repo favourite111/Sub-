@@ -495,8 +495,8 @@ module.exports = {
   category: "utility",
   description: "Calculate distance between two cities with flight and driving time estimates",
   usage: ".distance <city1> to <city2>\nExample: .distance karachi to dubai",
-  async handler(sock, quoted, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, quoted, args, extra) {
+    const { chatId, channelInfo } = extra;
     const lower = args.join(" ").trim().toLowerCase();
     if (!lower) {
       const sendOptions = {

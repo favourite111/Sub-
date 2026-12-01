@@ -6,9 +6,9 @@ module.exports = {
   category: "stalk",
   description: "Lookup Pinterest user profile",
   usage: ".pinstalk <username>",
-  async handler(sock, msg, length, extra) {
+  async handler(sock, msg, args, extra) {
     const chatId = extra.chatId || msg.key.remoteJid;
-    if (!length.length) {
+    if (!args.length) {
       const sendOptions = {
         quoted: msg,
       };
@@ -20,11 +20,11 @@ module.exports = {
         sendOptions,
       );
     }
-    const value = length[0];
+    const option = args[0];
     try {
       const options = {
         apikey: "guru",
-        username: value,
+        username: option,
       };
       const options2 = {
         params: options,

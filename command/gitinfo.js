@@ -7,8 +7,8 @@ module.exports = {
   description: "Show detailed git repository information",
   usage: ".gitinfo",
   ownerOnly: true,
-  async handler(sock, key) {
-    const remoteJid = key.key.remoteJid;
+  async handler(sock, msg) {
+    const remoteJid = msg.key.remoteJid;
     const value = simple_git();
     try {
       const checkIsRepoResult = await value.checkIsRepo();

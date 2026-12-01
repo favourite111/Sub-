@@ -7,23 +7,23 @@ const fs = require("fs");
 const path = require("path");
 const node_webpmux = require("node-webpmux");
 const crypto = require("crypto");
-async function fileHelper(length, arg, arg2) {
-  const joinedPath = path.join(process.cwd(), "temp");
-  if (!fs.existsSync(joinedPath)) {
-    fs.mkdirSync(joinedPath, {
+async function ensureDataFile(data, arg, arg2) {
+  const dirPath = path.join(process.cwd(), "temp");
+  if (!fs.existsSync(dirPath)) {
+    fs.mkdirSync(dirPath, {
       recursive: true,
     });
   }
   const joinedPath2 = path.join(
-    joinedPath,
+    dirPath,
     "igs_" + Date.now() + "_" + Math.random().toString(36).slice(2),
   );
   const value = arg ? joinedPath2 + ".mp4" : joinedPath2 + ".jpg";
   const joinedPath3 = path.join(
-    joinedPath,
+    dirPath,
     "igs_out_" + Date.now() + "_" + Math.random().toString(36).slice(2) + ".webp",
   );
-  fs.writeFileSync(value, length);
+  fs.writeFileSync(value, data);
   const items = [];
   const callback = (filePath) => {
     if (!filePath) {
@@ -41,7 +41,7 @@ async function fileHelper(length, arg, arg2) {
     "scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=#00000000";
   let command;
   if (arg) {
-    const flag = length.length > 5242880;
+    const flag = data.length > 5242880;
     if (arg2) {
       if (flag) {
         command =
@@ -97,7 +97,7 @@ async function fileHelper(length, arg, arg2) {
   if (arg && fileContents.length > 1024000) {
     try {
       const joinedPath4 = path.join(
-        joinedPath,
+        dirPath,
         "igs_out2_" + Date.now() + "_" + Math.random().toString(36).slice(2) + ".webp",
       );
       const value2 = arg2
@@ -138,7 +138,7 @@ async function fileHelper(length, arg, arg2) {
   if (saveResult.length > 921600) {
     try {
       const joinedPath4 = path.join(
-        joinedPath,
+        dirPath,
         "igs_out3_" + Date.now() + "_" + Math.random().toString(36).slice(2) + ".webp",
       );
       const value3 = arg2
@@ -186,7 +186,7 @@ async function fileHelper(length, arg, arg2) {
 }
 async function fn(arg) {
   try {
-    const options = {
+    const requestOptions = {
       responseType: "arraybuffer",
       headers: {},
       timeout: 30000,
@@ -195,14 +195,14 @@ async function fn(arg) {
       decompress: true,
       validateStatus: (arg2) => arg2 >= 200 && arg2 < 400,
     };
-    options.headers["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
-    options.headers.Accept = "*/*";
-    options.headers["Accept-Encoding"] = "identity";
-    const cached = await axios.get(arg, options);
+    requestOptions.headers["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
+    requestOptions.headers.Accept = "*/*";
+    requestOptions.headers["Accept-Encoding"] = "identity";
+    const cached = await axios.get(arg, requestOptions);
     return Buffer.from(cached.data);
   } catch (err) {
     try {
-      const options = {
+      const requestOptions = {
         responseType: "stream",
         headers: {},
         timeout: 40000,
@@ -210,11 +210,11 @@ async function fn(arg) {
         maxBodyLength: Infinity,
         validateStatus: (arg2) => arg2 >= 200 && arg2 < 400,
       };
-      options.headers["User-Agent"] =
+      requestOptions.headers["User-Agent"] =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
-      options.headers.Accept = "*/*";
-      options.headers["Accept-Encoding"] = "identity";
-      const cached = await axios.get(arg, options);
+      requestOptions.headers.Accept = "*/*";
+      requestOptions.headers["Accept-Encoding"] = "identity";
+      const cached = await axios.get(arg, requestOptions);
       const items = [];
       await new Promise((resolve, reject) => {
         cached.data.on("data", (chunk) => items.push(chunk));
@@ -233,14 +233,14 @@ async function fn(arg) {
   }
 }
 async function fileHelper2(buffer, arg, arg2) {
-  const joinedPath = path.join(process.cwd(), "temp");
-  if (!fs.existsSync(joinedPath)) {
-    fs.mkdirSync(joinedPath, {
+  const dirPath = path.join(process.cwd(), "temp");
+  if (!fs.existsSync(dirPath)) {
+    fs.mkdirSync(dirPath, {
       recursive: true,
     });
   }
-  const joinedPath2 = path.join(joinedPath, "mini_" + Date.now() + "." + (arg ? "mp4" : "jpg"));
-  const joinedPath3 = path.join(joinedPath, "mini_out_" + Date.now() + ".webp");
+  const joinedPath2 = path.join(dirPath, "mini_" + Date.now() + "." + (arg ? "mp4" : "jpg"));
+  const joinedPath3 = path.join(dirPath, "mini_out_" + Date.now() + ".webp");
   fs.writeFileSync(joinedPath2, buffer);
   const value = arg2
     ? "crop=min(iw\\,ih):min(iw\\,ih),scale=256:256" + (arg ? ",fps=6" : "")
@@ -295,8 +295,8 @@ module.exports = {
   category: "stickers",
   description: "Convert Instagram post/reel to sticker",
   usage: ".igs <instagram URL>",
-  async handler(sock, msg, args, arg) {
-    const { chatId, channelInfo } = arg;
+  async handler(sock, msg, args, extra) {
+    const { chatId, channelInfo } = extra;
     try {
       const text = msg.message?.conversation || msg.message?.extendedTextMessage?.text || "";
       const matchResult = text.match(/https?:\/\/\S+/);
@@ -332,11 +332,11 @@ module.exports = {
         return;
       }
       const filtered = (catchResult?.data || []).filter((item) => item && item.url);
-      const set = new Set();
+      const seen = new Set();
       const items = [];
       for (const url of filtered) {
-        if (!set.has(url.url)) {
-          set.add(url.url);
+        if (!seen.has(url.url)) {
+          seen.add(url.url);
           items.push(url);
         }
       }
@@ -367,7 +367,7 @@ module.exports = {
           set2.add(digestResult);
           let value3 = await fileHelper2(value2, testResult, false);
           if (!value3) {
-            value3 = await fileHelper(value2, testResult, false);
+            value3 = await ensureDataFile(value2, testResult, false);
           }
           const options2 = {
             sticker: value3,

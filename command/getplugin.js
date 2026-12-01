@@ -10,8 +10,8 @@ module.exports = {
   ownerOnly: true,
   async handler(sock, msg, args, arg) {
     const remoteJid = msg.key.remoteJid;
-    const arg2 = args[0];
-    if (!arg2) {
+    const option = args[0];
+    if (!option) {
       const sendOptions = {
         quoted: msg,
       };
@@ -24,7 +24,7 @@ module.exports = {
       );
     }
     try {
-      const replaced = arg2.replace(/\.(ts|js)$/, "");
+      const replaced = option.replace(/\.(ts|js)$/, "");
       const filePath = path.join(process.cwd(), "command", replaced + ".js");
       const fileName = replaced + ".js";
       if (!fs.existsSync(filePath)) {
