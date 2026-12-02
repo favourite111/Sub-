@@ -9,7 +9,6 @@ const { parsePhoneNumber } = require("awesome-phonenumber");
 const readline = require("readline");
 const qrcode = require("qrcode");
 const { smsg } = require("./utils/myfunc.js");
-const { compileAll } = require("./utils/compile.js");
 const makeWASocket = require("@whiskeysockets/baileys").default;
 const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers, jidDecode, jidNormalizedUser, makeCacheableSignalKeyStore, delay } = require("@whiskeysockets/baileys");
 const NodeCache = require("node-cache");
@@ -824,7 +823,6 @@ async function connectSocket() {
   }
 }
 async function startBot() {
-  await compileAll();
   await commandHandler.loadCommands();
   try {
     const prefixSetting = await lightweightStore.getSetting("global", "customPrefix");
