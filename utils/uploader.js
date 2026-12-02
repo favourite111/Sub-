@@ -1,7 +1,7 @@
 // Powered by Mr Frank
 const axios = require("axios");
 const form_data = require("form-data");
-const { fromBuffer: fileTypeFromBuffer } = require("file-type");
+const { fileTypeFromBuffer } = require("./fileType.js");
 const fs = require("fs");
 const cheerio = require("cheerio");
 function TelegraPh(filePath) {

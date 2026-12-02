@@ -2,7 +2,7 @@
 const { downloadMediaMessage } = require("@whiskeysockets/baileys");
 const axios = require("axios");
 const form_data = require("form-data");
-const { fromBuffer: fileTypeFromBuffer } = require("file-type");
+const { fileTypeFromBuffer } = require("../utils/fileType.js");
 const { sendButtons } = require("../utils/buttons.js");
 const config = require("../config.js");
 async function fn(arg, arg2) {

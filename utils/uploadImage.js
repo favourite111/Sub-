@@ -1,7 +1,7 @@
 // Powered by Mr Frank
 const axios = require("axios");
 const form_data = require("form-data");
-const { fromBuffer: fileTypeFromBuffer } = require("file-type");
+const { fileTypeFromBuffer } = require("./fileType.js");
 async function uploadImage(length) {
   try {
     if (!Buffer.isBuffer(length)) {
