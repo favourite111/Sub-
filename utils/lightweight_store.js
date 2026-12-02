@@ -1,82 +1,116 @@
-// Powered by Mr Frank
-const createRequireResult = require;
+//
+// Lightweight Baileys store (clean rewrite).
+//
+// Picks ONE storage backend at startup, in this order (first one that initialises wins):
+//   MONGO_URL -> POSTGRES_URL -> MYSQL_URL -> DB_URL (SQLite file) -> memory + JSON files
+// DATABASE_URL is accepted too and is routed to MONGO_URL / POSTGRES_URL / MYSQL_URL by its scheme.
+//
+// Every database backend exposes the same adapter interface:
+//   save(jid, id, message)            load(jid, id)
+//   incrementCount(chatId, userId)    getCount(chatId, userId)      getAllCounts()
+//   setPublicMode(value)              setMetadata(key, value)       getMetadata(key)
+//   saveContact(jid, contact)         getContact(jid)               getAllContacts()
+//   saveChat(jid, chat)               getChat(jid)                  getAllChats()     deleteChat(jid)
+//   saveSetting(chatId, key, value)   getSetting(chatId, key)       getAllSettings(chatId)
+//   cleanup()                         close()
+//
+// The exported `store` object (module.exports) is what the bot uses.
+
 const fs = require("fs");
 const path = require("path");
 const zlib = require("zlib");
-let value = null;
+
+// ───────────────────────────── logging ─────────────────────────────
+
+let log;
 try {
-  const createRequireResultResult = createRequireResult("./print");
-  value = createRequireResultResult.printLog;
+  log = require("./print").printLog;
 } catch (err) {
-  value = (toUpperCase, arg) => console.log("[" + toUpperCase.toUpperCase() + "] " + arg);
+  log = (level, message) => console.log("[" + level.toUpperCase() + "] " + message);
 }
-const text = "./data/baileys_store.json";
-const text2 = "./data/messageCount.json";
-(function f() {
-  const DATABASE_URL = process.env.DATABASE_URL;
-  if (!DATABASE_URL) {
-    return;
-  }
-  if (/^mongodb(\+srv)?:\/\//i.test(DATABASE_URL)) {
-    if (!process.env.MONGO_URL) {
-      process.env.MONGO_URL = DATABASE_URL;
-    }
-  } else if (/^postgres(ql)?:\/\//i.test(DATABASE_URL)) {
-    if (!process.env.POSTGRES_URL) {
-      process.env.POSTGRES_URL = DATABASE_URL;
-    }
-  } else if (/^mysql2?:\/\//i.test(DATABASE_URL)) {
-    if (!process.env.MYSQL_URL) {
-      process.env.MYSQL_URL = DATABASE_URL;
-    }
+
+// ───────────────────────────── configuration ─────────────────────────────
+
+const STORE_FILE = "./data/baileys_store.json";
+const MESSAGE_COUNT_FILE = "./data/messageCount.json";
+const SETTINGS_DIR = "./data";
+
+// DATABASE_URL is routed to the matching specific variable (unless that one is already set)
+(function routeDatabaseUrl() {
+  const url = process.env.DATABASE_URL;
+  if (!url) return;
+  if (/^mongodb(\+srv)?:\/\//i.test(url)) {
+    if (!process.env.MONGO_URL) process.env.MONGO_URL = url;
+  } else if (/^postgres(ql)?:\/\//i.test(url)) {
+    if (!process.env.POSTGRES_URL) process.env.POSTGRES_URL = url;
+  } else if (/^mysql2?:\/\//i.test(url)) {
+    if (!process.env.MYSQL_URL) process.env.MYSQL_URL = url;
   }
 })();
+
 const MONGO_URL = process.env.MONGO_URL;
 const POSTGRES_URL = process.env.POSTGRES_URL;
 const MYSQL_URL = process.env.MYSQL_URL;
-const DB_URL = process.env.DB_URL;
-const options = {
+const DB_URL = process.env.DB_URL; // path of the SQLite file
+
+/** Max messages kept per chat, by backend (used by SQLite trimming and getStats). */
+const MAX_MESSAGES_PER_CHAT = {
   memory: 20,
   sqlite: 70,
   mongo: Infinity,
   postgres: Infinity,
   mysql: Infinity,
 };
-const options2 = options;
-let count = 20;
-try {
-  const createRequireResultResult = createRequireResult("../config.js");
-  if (
-    createRequireResultResult.maxStoreMessages &&
-    typeof createRequireResultResult.maxStoreMessages === "number"
-  ) {
-    count = createRequireResultResult.maxStoreMessages;
+
+/** Per-chat cap for the in-memory store; ../config.js `maxStoreMessages` overrides the default. */
+const MEMORY_MESSAGE_CAP = (() => {
+  try {
+    const config = require("../config.js");
+    if (config.maxStoreMessages && typeof config.maxStoreMessages === "number") {
+      return config.maxStoreMessages;
+    }
+  } catch (err) {
+    // no config file: use the default
   }
-} catch (err) {}
-const count2 = 2592000000;
-const count3 = 3600000;
-const callback = (data) => {
+  return 20;
+})();
+
+const MESSAGE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000; // database messages older than this are purged
+const DB_CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
+const DB_FIRST_CLEANUP_DELAY_MS = 5 * 60 * 1000;
+const MEMORY_SAVE_INTERVAL_MS = 5 * 60 * 1000;
+const CHAT_MESSAGES_STRIP_INTERVAL_MS = 60 * 1000;
+
+const BOT_MODES = ["public", "private", "groups", "inbox", "self"];
+
+// ───────────────────────────── shared helpers ─────────────────────────────
+
+/** Message payloads are stored deflate-compressed in the databases. */
+function compress(data) {
   try {
     return zlib.deflateSync(JSON.stringify(data));
   } catch (err) {
     console.error("[STORE] Compression error:", err.message);
     return Buffer.from(JSON.stringify(data));
   }
-};
-const callback2 = (toString) => {
+}
+
+function decompress(buffer) {
   try {
-    return JSON.parse(zlib.inflateSync(toString));
+    return JSON.parse(zlib.inflateSync(buffer));
   } catch (err) {
     console.error("[STORE] Decompression error:", err.message);
     try {
-      return JSON.parse(toString.toString());
+      return JSON.parse(buffer.toString()); // older rows were stored uncompressed
     } catch (err2) {
       return null;
     }
   }
-};
-function fn(msg) {
-  const pollMessage = {
+}
+
+/** Keeps only the fields of a Baileys message that the bot needs. */
+function slimMessage(msg) {
+  return {
     key: msg.key,
     message: msg.message,
     messageTimestamp: msg.messageTimestamp,
@@ -84,1691 +118,1030 @@ function fn(msg) {
     pushName: msg.pushName,
     broadcast: msg.broadcast,
   };
-  return pollMessage;
 }
-let text3 = "memory";
-const options3 = {};
-let value2 = null;
-let memory = options2.memory;
-if (MONGO_URL) {
-  try {
-    const createRequireResultResult = createRequireResult("mongoose");
-    const options4 = {
-      type: String,
-      index: true,
-    };
-    const options5 = {
-      type: String,
-      unique: true,
-    };
-    const options6 = {
-      type: Number,
-      index: true,
-    };
-    const options7 = {
-      jid: options4,
-      id: options5,
-      data: Buffer,
-      ts: options6,
-    };
-    const value3 = new createRequireResultResult.Schema(options7);
-    const options8 = {
-      type: String,
-      required: true,
-    };
-    const options9 = {
-      type: String,
-      required: true,
-    };
-    const options10 = {
-      type: Number,
-      default: 0,
-    };
-    const options11 = {
-      chatId: options8,
-      userId: options9,
-      count: options10,
-    };
-    const value4 = new createRequireResultResult.Schema(options11);
-    value4.index(
-      {
-        chatId: 1,
-        userId: 1,
-      },
-      {
-        unique: true,
-      },
-    );
-    const options12 = {
-      type: String,
-      unique: true,
-      required: true,
-    };
-    const options13 = {
-      type: String,
-      required: true,
-    };
-    const options14 = {
-      key: options12,
-      value: options13,
-    };
-    const value5 = new createRequireResultResult.Schema(options14);
-    const options15 = {
-      type: String,
-      unique: true,
-      required: true,
-    };
-    const options16 = {
-      type: String,
-      default: "",
-    };
-    const options17 = {
-      type: Number,
-      default: Date.now,
-    };
-    const options18 = {
-      jid: options15,
-      name: options16,
-      notify: String,
-      verifiedName: String,
-      ts: options17,
-    };
-    const value6 = new createRequireResultResult.Schema(options18);
-    const options19 = {
-      type: String,
-      unique: true,
-      required: true,
-    };
-    const options20 = {
-      jid: options19,
-      name: String,
-      conversationTimestamp: Number,
-      unreadCount: {},
-      ts: {},
-    };
-    options20.unreadCount.type = Number;
-    options20.unreadCount.default = 0;
-    options20.ts.type = Number;
-    options20.ts.default = Date.now;
-    const value7 = new createRequireResultResult.Schema(options20);
-    const options21 = {
-      type: String,
-      required: true,
-    };
-    const options22 = {
-      type: String,
-      required: true,
-    };
-    const options23 = {
-      type: Number,
-      default: Date.now,
-    };
-    const value8 = new createRequireResultResult.Schema({
-      chatId: options21,
-      key: options22,
-      value: createRequireResultResult.Schema.Types.Mixed,
-      ts: options23,
-    });
-    value8.index(
-      {
-        chatId: 1,
-        key: 1,
-      },
-      {
-        unique: true,
-      },
-    );
-    createRequireResultResult
-      .connect(MONGO_URL)
-      .catch((arg) => console.error("[MONGO] Connection error:", arg));
-    const modelResult = createRequireResultResult.model("Message", value3);
-    const modelResult2 = createRequireResultResult.model("MessageCount", value4);
-    const modelResult3 = createRequireResultResult.model("Metadata", value5);
-    const modelResult4 = createRequireResultResult.model("Contact", value6);
-    const modelResult5 = createRequireResultResult.model("Chat", value7);
-    const modelResult6 = createRequireResultResult.model("Setting", value8);
-    options3.mongo = {
-      async save(arg, arg2, arg3) {
-        try {
-          const options24 = {
-            jid: arg,
-            id: arg2,
-          };
-          await modelResult.updateOne(
-            options24,
-            {
-              data: callback(arg3),
-              ts: Date.now(),
-            },
-            {
-              upsert: true,
-            },
-          );
-        } catch (err) {
-          console.error("[MONGO] Save error:", err.message);
-        }
-      },
-      async load(arg, arg2) {
-        try {
-          const options24 = {
-            jid: arg,
-            id: arg2,
-          };
-          const found = await modelResult.findOne(options24);
-          if (found) {
-            return callback2(found.data);
-          } else {
-            return null;
-          }
-        } catch (err) {
-          console.error("[MONGO] Load error:", err.message);
-          return null;
-        }
-      },
-      async incrementCount(arg, arg2) {
-        try {
-          const options24 = {
-            chatId: arg,
-            userId: arg2,
-          };
-          await modelResult2.updateOne(
-            options24,
-            {
-              $inc: {
-                count: 1,
-              },
-            },
-            {
-              upsert: true,
-            },
-          );
-        } catch (err) {
-          console.error("[MONGO] Increment count error:", err.message);
-        }
-      },
-      async getCount(arg, arg2) {
-        try {
-          const options24 = {
-            chatId: arg,
-            userId: arg2,
-          };
-          const found = await modelResult2.findOne(options24);
-          if (found) {
-            return found.count;
-          } else {
-            return 0;
-          }
-        } catch (err) {
-          console.error("[MONGO] Get count error:", err.message);
-          return 0;
-        }
-      },
-      async getAllCounts() {
-        try {
-          const found = await modelResult2.find({});
-          const options24 = {
-            isPublic: true,
-            messageCount: {},
-          };
-          found.forEach((extra) => {
-            if (!options24.messageCount[extra.chatId]) {
-              options24.messageCount[extra.chatId] = {};
-            }
-            options24.messageCount[extra.chatId][extra.userId] = extra.count;
-          });
-          const found2 = await modelResult3.findOne({
-            key: "isPublic",
-          });
-          if (found2) {
-            options24.isPublic = found2.value === "true";
-          }
-          return options24;
-        } catch (err) {
-          console.error("[MONGO] Get all counts error:", err.message);
-          return {
-            isPublic: true,
-            messageCount: {},
-          };
-        }
-      },
-      async setPublicMode(toString) {
-        try {
-          await modelResult3.updateOne(
-            {
-              key: "isPublic",
-            },
-            {
-              key: "isPublic",
-              value: toString.toString(),
-            },
-            {
-              upsert: true,
-            },
-          );
-        } catch (err) {
-          console.error("[MONGO] Set public mode error:", err.message);
-        }
-      },
-      async setMetadata(arg, toString) {
-        try {
-          const options24 = {
-            key: arg,
-          };
-          await modelResult3.updateOne(
-            options24,
-            {
-              key: arg,
-              value: toString.toString(),
-            },
-            {
-              upsert: true,
-            },
-          );
-        } catch (err) {
-          console.error("[MONGO] Set metadata error:", err.message);
-        }
-      },
-      async getMetadata(arg) {
-        try {
-          const options24 = {
-            key: arg,
-          };
-          const found = await modelResult3.findOne(options24);
-          if (found) {
-            return found.value;
-          } else {
-            return null;
-          }
-        } catch (err) {
-          console.error("[MONGO] Get metadata error:", err.message);
-          return null;
-        }
-      },
-      async saveContact(arg, arg2) {
-        try {
-          const options24 = {
-            jid: arg,
-          };
-          await modelResult4.updateOne(
-            options24,
-            {
-              ...arg2,
-              jid: arg,
-              ts: Date.now(),
-            },
-            {
-              upsert: true,
-            },
-          );
-        } catch (err) {
-          console.error("[MONGO] Save contact error:", err.message);
-        }
-      },
-      async getContact(arg) {
-        try {
-          const options24 = {
-            jid: arg,
-          };
-          return await modelResult4.findOne(options24);
-        } catch (err) {
-          console.error("[MONGO] Get contact error:", err.message);
-          return null;
-        }
-      },
-      async getAllContacts() {
-        try {
-          const found = await modelResult4.find({});
-          const options24 = {};
-          found.forEach((entry) => {
-            options24[entry.jid] = {
-              id: entry.jid,
-              name: entry.name,
-              notify: entry.notify,
-            };
-          });
-          return options24;
-        } catch (err) {
-          console.error("[MONGO] Get all contacts error:", err.message);
-          return {};
-        }
-      },
-      async saveChat(arg, arg2) {
-        try {
-          const options24 = {
-            jid: arg,
-          };
-          await modelResult5.updateOne(
-            options24,
-            {
-              ...arg2,
-              jid: arg,
-              ts: Date.now(),
-            },
-            {
-              upsert: true,
-            },
-          );
-        } catch (err) {
-          console.error("[MONGO] Save chat error:", err.message);
-        }
-      },
-      async getChat(arg) {
-        try {
-          const options24 = {
-            jid: arg,
-          };
-          return await modelResult5.findOne(options24);
-        } catch (err) {
-          console.error("[MONGO] Get chat error:", err.message);
-          return null;
-        }
-      },
-      async getAllChats() {
-        try {
-          const found = await modelResult5.find({});
-          const options24 = {};
-          found.forEach((entry) => {
-            options24[entry.jid] = {
-              id: entry.jid,
-              name: entry.name,
-              conversationTimestamp: entry.conversationTimestamp,
-              unreadCount: entry.unreadCount,
-            };
-          });
-          return options24;
-        } catch (err) {
-          console.error("[MONGO] Get all chats error:", err.message);
-          return {};
-        }
-      },
-      async deleteChat(arg) {
-        try {
-          const options24 = {
-            jid: arg,
-          };
-          await modelResult5.deleteOne(options24);
-        } catch (err) {
-          console.error("[MONGO] Delete chat error:", err.message);
-        }
-      },
-      async saveSetting(arg, arg2, arg3) {
-        try {
-          const options24 = {
-            chatId: arg,
-            key: arg2,
-          };
-          await modelResult6.updateOne(
-            options24,
-            {
-              chatId: arg,
-              key: arg2,
-              value: arg3,
-              ts: Date.now(),
-            },
-            {
-              upsert: true,
-            },
-          );
-        } catch (err) {
-          console.error("[MONGO] Save setting error:", err.message);
-        }
-      },
-      async getSetting(arg, arg2) {
-        try {
-          const options24 = {
-            chatId: arg,
-            key: arg2,
-          };
-          const found = await modelResult6.findOne(options24);
-          if (found) {
-            return found.value;
-          } else {
-            return null;
-          }
-        } catch (err) {
-          console.error("[MONGO] Get setting error:", err.message);
-          return null;
-        }
-      },
-      async getAllSettings(arg) {
-        try {
-          const options24 = {
-            chatId: arg,
-          };
-          const found = await modelResult6.find(options24);
-          const options25 = {};
-          found.forEach((msg) => {
-            options25[msg.key] = msg.value;
-          });
-          return options25;
-        } catch (err) {
-          console.error("[MONGO] Get all settings error:", err.message);
-          return {};
-        }
-      },
-      async cleanup() {
-        try {
-          const deleteManyResult = await modelResult.deleteMany({
-            ts: {
-              $lt: Date.now() - count2,
-            },
-          });
-          if (deleteManyResult.deletedCount > 0) {
-            console.log("[MONGO] Cleaned up " + deleteManyResult.deletedCount + " old messages");
-          }
-        } catch (err) {
-          console.error("[MONGO] Cleanup error:", err.message);
-        }
-      },
-      async close() {
-        try {
-          await createRequireResultResult.connection.close();
-          console.log("[MONGO] Connection closed");
-        } catch (err) {
-          console.error("[MONGO] Close error:", err.message);
-        }
-      },
-    };
-    text3 = "mongo";
-    memory = options2.mongo;
-    value("store", "MongoDB enabled - Unlimited storage with persistence");
-  } catch (err) {
-    value("warning", "MongoDB initialization failed: " + err.message);
-  }
-}
-if (text3 === "memory" && POSTGRES_URL) {
-  try {
-    const { Pool } = createRequireResult("pg");
-    const options4 = {
-      connectionString: POSTGRES_URL,
-      ssl: {
-        rejectUnauthorized: false,
-      },
-      max: 20,
-      min: 2,
-      idleTimeoutMillis: 60000,
-      connectionTimeoutMillis: 10000,
-      keepAlive: true,
-      keepAliveInitialDelayMillis: 10000,
-    };
-    const pool = new Pool(options4);
-    pool.on("error", (error) => {
-      value("error", "PostgreSQL pool error: " + error.message);
-    });
-    options3.postgres = {
-      initialized: false,
-      initPromise: null,
-      async init() {
-        if (this.initialized) {
-          return;
-        }
-        if (this.initPromise) {
-          return this.initPromise;
-        }
-        this.initPromise = (async () => {
-          try {
-            const connectResult = await pool.connect();
-            try {
-              await connectResult.query(
-                "\n                CREATE TABLE IF NOT EXISTS messages (\n                  jid TEXT NOT NULL,\n                  id TEXT PRIMARY KEY,\n                  ts BIGINT NOT NULL,\n                  data BYTEA NOT NULL\n                )\n              ",
-              );
-              await connectResult.query(
-                "CREATE INDEX IF NOT EXISTS idx_messages_jid ON messages(jid)",
-              );
-              await connectResult.query(
-                "CREATE INDEX IF NOT EXISTS idx_messages_ts ON messages(ts)",
-              );
-              await connectResult.query(
-                "\n                CREATE TABLE IF NOT EXISTS message_counts (\n                  chat_id TEXT NOT NULL,\n                  user_id TEXT NOT NULL,\n                  count INTEGER DEFAULT 0,\n                  PRIMARY KEY (chat_id, user_id)\n                )\n              ",
-              );
-              await connectResult.query(
-                "\n                CREATE TABLE IF NOT EXISTS metadata (\n                  key TEXT PRIMARY KEY,\n                  value TEXT\n                )\n              ",
-              );
-              await connectResult.query(
-                "\n                CREATE TABLE IF NOT EXISTS contacts (\n                  jid TEXT PRIMARY KEY,\n                  name TEXT,\n                  notify TEXT,\n                  verified_name TEXT,\n                  ts BIGINT NOT NULL\n                )\n              ",
-              );
-              await connectResult.query(
-                "\n                CREATE TABLE IF NOT EXISTS chats (\n                  jid TEXT PRIMARY KEY,\n                  name TEXT,\n                  conversation_timestamp BIGINT,\n                  unread_count INTEGER DEFAULT 0,\n                  ts BIGINT NOT NULL\n                )\n              ",
-              );
-              await connectResult.query(
-                "\n                CREATE TABLE IF NOT EXISTS settings (\n                  chat_id TEXT NOT NULL,\n                  key TEXT NOT NULL,\n                  value TEXT,\n                  ts BIGINT NOT NULL,\n                  PRIMARY KEY (chat_id, key)\n                )\n              ",
-              );
-              this.initialized = true;
-              value("store", "PostgreSQL connected and tables ready");
-            } finally {
-              connectResult.release();
-            }
-          } catch (err) {
-            value("error", "PostgreSQL init error: " + err.message);
-            this.initPromise = null;
-            throw err;
-          }
-        })();
-        return this.initPromise;
-      },
-      async save(arg, arg2, arg3) {
-        try {
-          await this.init();
-          const connectResult = await pool.connect();
-          try {
-            await connectResult.query(
-              "INSERT INTO messages(jid,id,ts,data) VALUES($1,$2,$3,$4)\n               ON CONFLICT (id) DO UPDATE SET data=$4, ts=$3",
-              [arg, arg2, Date.now(), callback(arg3)],
-            );
-          } finally {
-            connectResult.release();
-          }
-        } catch (err) {
-          console.error("[POSTGRES] Save error:", err.message);
-        }
-      },
-      async load(arg, arg2) {
-        try {
-          await this.init();
-          const connectResult = await pool.connect();
-          try {
-            const queryResult = await connectResult.query(
-              "SELECT data FROM messages WHERE jid=$1 AND id=$2",
-              [arg, arg2],
-            );
-            if (queryResult.rows[0]) {
-              return callback2(queryResult.rows[0].data);
-            } else {
-              return null;
-            }
-          } finally {
-            connectResult.release();
-          }
-        } catch (err) {
-          console.error("[POSTGRES] Load error:", err.message);
-          return null;
-        }
-      },
-      async incrementCount(arg, arg2) {
-        try {
-          await this.init();
-          const connectResult = await pool.connect();
-          try {
-            await connectResult.query(
-              "INSERT INTO message_counts(chat_id, user_id, count) VALUES($1,$2,1)\n               ON CONFLICT (chat_id, user_id) DO UPDATE SET count = message_counts.count + 1",
-              [arg, arg2],
-            );
-          } finally {
-            connectResult.release();
-          }
-        } catch (err) {
-          console.error("[POSTGRES] Increment count error:", err.message);
-        }
-      },
-      async getCount(arg, arg2) {
-        try {
-          await this.init();
-          const connectResult = await pool.connect();
-          try {
-            const queryResult = await connectResult.query(
-              "SELECT count FROM message_counts WHERE chat_id=$1 AND user_id=$2",
-              [arg, arg2],
-            );
-            if (queryResult.rows[0]) {
-              return queryResult.rows[0].count;
-            } else {
-              return 0;
-            }
-          } finally {
-            connectResult.release();
-          }
-        } catch (err) {
-          console.error("[POSTGRES] Get count error:", err.message);
-          return 0;
-        }
-      },
-      async getAllCounts() {
-        try {
-          await this.init();
-          const connectResult = await pool.connect();
-          try {
-            const queryResult = await connectResult.query(
-              "SELECT chat_id, user_id, count FROM message_counts",
-            );
-            const options5 = {
-              isPublic: true,
-              messageCount: {},
-            };
-            queryResult.rows.forEach((entry) => {
-              if (!options5.messageCount[entry.chat_id]) {
-                options5.messageCount[entry.chat_id] = {};
-              }
-              options5.messageCount[entry.chat_id][entry.user_id] = entry.count;
-            });
-            const queryResult2 = await connectResult.query(
-              "SELECT value FROM metadata WHERE key='isPublic'",
-            );
-            if (queryResult2.rows[0]) {
-              options5.isPublic = queryResult2.rows[0].value === "true";
-            }
-            return options5;
-          } finally {
-            connectResult.release();
-          }
-        } catch (err) {
-          console.error("[POSTGRES] Get all counts error:", err.message);
-          return {
-            isPublic: true,
-            messageCount: {},
-          };
-        }
-      },
-      async setPublicMode(toString) {
-        try {
-          await this.init();
-          const connectResult = await pool.connect();
-          try {
-            await connectResult.query(
-              "INSERT INTO metadata(key, value) VALUES('isPublic', $1)\n               ON CONFLICT (key) DO UPDATE SET value=$1",
-              [toString.toString()],
-            );
-          } finally {
-            connectResult.release();
-          }
-        } catch (err) {
-          console.error("[POSTGRES] Set public mode error:", err.message);
-        }
-      },
-      async setMetadata(arg, toString) {
-        try {
-          await this.init();
-          const connectResult = await pool.connect();
-          try {
-            await connectResult.query(
-              "INSERT INTO metadata(key, value) VALUES($1, $2)\n               ON CONFLICT (key) DO UPDATE SET value=$2",
-              [arg, toString.toString()],
-            );
-          } finally {
-            connectResult.release();
-          }
-        } catch (err) {
-          console.error("[POSTGRES] Set metadata error:", err.message);
-        }
-      },
-      async getMetadata(arg) {
-        try {
-          await this.init();
-          const connectResult = await pool.connect();
-          try {
-            const queryResult = await connectResult.query(
-              "SELECT value FROM metadata WHERE key=$1",
-              [arg],
-            );
-            if (queryResult.rows[0]) {
-              return queryResult.rows[0].value;
-            } else {
-              return null;
-            }
-          } finally {
-            connectResult.release();
-          }
-        } catch (err) {
-          console.error("[POSTGRES] Get metadata error:", err.message);
-          return null;
-        }
-      },
-      async saveContact(arg, arg2) {
-        try {
-          await this.init();
-          const connectResult = await pool.connect();
-          try {
-            await connectResult.query(
-              "INSERT INTO contacts(jid, name, notify, verified_name, ts) VALUES($1, $2, $3, $4, $5)\n               ON CONFLICT (jid) DO UPDATE SET name=$2, notify=$3, verified_name=$4, ts=$5",
-              [arg, arg2.name || "", arg2.notify || "", arg2.verifiedName || "", Date.now()],
-            );
-          } finally {
-            connectResult.release();
-          }
-        } catch (err) {
-          console.error("[POSTGRES] Save contact error:", err.message);
-        }
-      },
-      async getContact(arg) {
-        try {
-          await this.init();
-          const connectResult = await pool.connect();
-          try {
-            const queryResult = await connectResult.query("SELECT * FROM contacts WHERE jid=$1", [
-              arg,
-            ]);
-            return queryResult.rows[0] || null;
-          } finally {
-            connectResult.release();
-          }
-        } catch (err) {
-          console.error("[POSTGRES] Get contact error:", err.message);
-          return null;
-        }
-      },
-      async getAllContacts() {
-        try {
-          await this.init();
-          const connectResult = await pool.connect();
-          try {
-            const queryResult = await connectResult.query("SELECT jid, name, notify FROM contacts");
-            const options5 = {};
-            queryResult.rows.forEach((entry) => {
-              options5[entry.jid] = {
-                id: entry.jid,
-                name: entry.name,
-                notify: entry.notify,
-              };
-            });
-            return options5;
-          } finally {
-            connectResult.release();
-          }
-        } catch (err) {
-          console.error("[POSTGRES] Get all contacts error:", err.message);
-          return {};
-        }
-      },
-      async saveChat(arg, arg2) {
-        try {
-          await this.init();
-          const connectResult = await pool.connect();
-          try {
-            await connectResult.query(
-              "INSERT INTO chats(jid, name, conversation_timestamp, unread_count, ts) VALUES($1, $2, $3, $4, $5)\n               ON CONFLICT (jid) DO UPDATE SET name=$2, conversation_timestamp=$3, unread_count=$4, ts=$5",
-              [
-                arg,
-                arg2.name || "",
-                arg2.conversationTimestamp || 0,
-                arg2.unreadCount || 0,
-                Date.now(),
-              ],
-            );
-          } finally {
-            connectResult.release();
-          }
-        } catch (err) {
-          console.error("[POSTGRES] Save chat error:", err.message);
-        }
-      },
-      async getChat(arg) {
-        try {
-          await this.init();
-          const connectResult = await pool.connect();
-          try {
-            const queryResult = await connectResult.query("SELECT * FROM chats WHERE jid=$1", [
-              arg,
-            ]);
-            return queryResult.rows[0] || null;
-          } finally {
-            connectResult.release();
-          }
-        } catch (err) {
-          console.error("[POSTGRES] Get chat error:", err.message);
-          return null;
-        }
-      },
-      async getAllChats() {
-        try {
-          await this.init();
-          const connectResult = await pool.connect();
-          try {
-            const queryResult = await connectResult.query("SELECT * FROM chats");
-            const options5 = {};
-            queryResult.rows.forEach((entry) => {
-              options5[entry.jid] = {
-                id: entry.jid,
-                name: entry.name,
-                conversationTimestamp: entry.conversation_timestamp,
-                unreadCount: entry.unread_count,
-              };
-            });
-            return options5;
-          } finally {
-            connectResult.release();
-          }
-        } catch (err) {
-          console.error("[POSTGRES] Get all chats error:", err.message);
-          return {};
-        }
-      },
-      async deleteChat(arg) {
-        try {
-          await this.init();
-          const connectResult = await pool.connect();
-          try {
-            await connectResult.query("DELETE FROM chats WHERE jid=$1", [arg]);
-          } finally {
-            connectResult.release();
-          }
-        } catch (err) {
-          console.error("[POSTGRES] Delete chat error:", err.message);
-        }
-      },
-      async saveSetting(arg, arg2, data) {
-        try {
-          await this.init();
-          const connectResult = await pool.connect();
-          try {
-            await connectResult.query(
-              "INSERT INTO settings(chat_id, key, value, ts) VALUES($1, $2, $3, $4)\n               ON CONFLICT (chat_id, key) DO UPDATE SET value=$3, ts=$4",
-              [arg, arg2, JSON.stringify(data), Date.now()],
-            );
-          } finally {
-            connectResult.release();
-          }
-        } catch (err) {
-          console.error("[POSTGRES] Save setting error:", err.message);
-        }
-      },
-      async getSetting(arg, arg2) {
-        try {
-          await this.init();
-          const connectResult = await pool.connect();
-          try {
-            const queryResult = await connectResult.query(
-              "SELECT value FROM settings WHERE chat_id=$1 AND key=$2",
-              [arg, arg2],
-            );
-            if (queryResult.rows[0]) {
-              return JSON.parse(queryResult.rows[0].value);
-            } else {
-              return null;
-            }
-          } finally {
-            connectResult.release();
-          }
-        } catch (err) {
-          console.error("[POSTGRES] Get setting error:", err.message);
-          return null;
-        }
-      },
-      async getAllSettings(arg) {
-        try {
-          await this.init();
-          const connectResult = await pool.connect();
-          try {
-            const queryResult = await connectResult.query(
-              "SELECT key, value FROM settings WHERE chat_id=$1",
-              [arg],
-            );
-            const options5 = {};
-            queryResult.rows.forEach((msg) => {
-              options5[msg.key] = JSON.parse(msg.value);
-            });
-            return options5;
-          } finally {
-            connectResult.release();
-          }
-        } catch (err) {
-          console.error("[POSTGRES] Get all settings error:", err.message);
-          return {};
-        }
-      },
-      async cleanup() {
-        try {
-          await this.init();
-          const connectResult = await pool.connect();
-          try {
-            const queryResult = await connectResult.query("DELETE FROM messages WHERE ts < $1", [
-              Date.now() - count2,
-            ]);
-            if (queryResult.rowCount > 0) {
-              console.log("[POSTGRES] Cleaned up " + queryResult.rowCount + " old messages");
-            }
-          } finally {
-            connectResult.release();
-          }
-        } catch (err) {
-          console.error("[POSTGRES] Cleanup error:", err.message);
-        }
-      },
-      async close() {
-        try {
-          await pool.end();
-          console.log("[POSTGRES] Pool closed");
-        } catch (err) {
-          console.error("[POSTGRES] Close error:", err.message);
-        }
-      },
-    };
-    text3 = "postgres";
-    memory = options2.postgres;
-    value("store", "PostgreSQL enabled - Unlimited storage with persistence");
-  } catch (err) {
-    value("warning", "PostgreSQL initialization failed: " + err.message);
-  }
-}
-if (text3 === "memory" && MYSQL_URL) {
-  try {
-    const createRequireResultResult = createRequireResult("mysql2/promise");
-    let value3 = null;
-    let value4 = null;
-    let count4 = 0;
-    let flag = false;
-    const count5 = 3;
-    options3.mysql = {
-      async getConn() {
-        if (flag) {
-          throw new Error("MySQL connection permanently failed after multiple attempts");
-        }
-        if (value3) {
-          return value3;
-        }
-        if (value4) {
-          return value4;
-        }
-        if (count4 >= count5) {
-          flag = true;
-          value("error", "MySQL: Max connection attempts reached, disabling MySQL adapter");
-          throw new Error("Max MySQL connection attempts reached");
-        }
-        value4 = (async () => {
-          try {
-            count4++;
-            value3 = await createRequireResultResult.createConnection(MYSQL_URL);
-            await value3.execute(
-              "\n              CREATE TABLE IF NOT EXISTS messages (\n                jid VARCHAR(255) NOT NULL,\n                id VARCHAR(255) PRIMARY KEY,\n                ts BIGINT NOT NULL,\n                data LONGBLOB NOT NULL,\n                INDEX idx_jid (jid),\n                INDEX idx_ts (ts)\n              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci\n            ",
-            );
-            await value3.execute(
-              "\n              CREATE TABLE IF NOT EXISTS message_counts (\n                chat_id VARCHAR(255) NOT NULL,\n                user_id VARCHAR(255) NOT NULL,\n                count INT DEFAULT 0,\n                PRIMARY KEY (chat_id, user_id)\n              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci\n            ",
-            );
-            await value3.execute(
-              "\n              CREATE TABLE IF NOT EXISTS metadata (\n                `key` VARCHAR(255) PRIMARY KEY,\n                value TEXT\n              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci\n            ",
-            );
-            await value3.execute(
-              "\n              CREATE TABLE IF NOT EXISTS contacts (\n                jid VARCHAR(255) PRIMARY KEY,\n                name TEXT,\n                notify TEXT,\n                verified_name TEXT,\n                ts BIGINT NOT NULL\n              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci\n            ",
-            );
-            await value3.execute(
-              "\n              CREATE TABLE IF NOT EXISTS chats (\n                jid VARCHAR(255) PRIMARY KEY,\n                name TEXT,\n                conversation_timestamp BIGINT,\n                unread_count INT DEFAULT 0,\n                ts BIGINT NOT NULL\n              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci\n            ",
-            );
-            await value3.execute(
-              "\n              CREATE TABLE IF NOT EXISTS settings (\n                chat_id VARCHAR(255) NOT NULL,\n                `key` VARCHAR(255) NOT NULL,\n                value TEXT,\n                ts BIGINT NOT NULL,\n                PRIMARY KEY (chat_id, `key`)\n              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci\n            ",
-            );
-            value("store", "MySQL connection established and tables ready");
-            return value3;
-          } catch (err) {
-            value("error", "MySQL connection error: " + err.message);
-            value4 = null;
-            value3 = null;
-            throw err;
-          }
-        })();
-        return value4;
-      },
-      async save(arg, arg2, arg3) {
-        try {
-          const getConnResult = await this.getConn();
-          await getConnResult.execute(
-            "INSERT INTO messages(jid,id,ts,data) VALUES(?,?,?,?)\n             ON DUPLICATE KEY UPDATE data=VALUES(data), ts=VALUES(ts)",
-            [arg, arg2, Date.now(), callback(arg3)],
-          );
-        } catch (err) {
-          console.error("[MYSQL] Save error:", err.message);
-        }
-      },
-      async load(arg, arg2) {
-        try {
-          const getConnResult = await this.getConn();
-          const [item] = await getConnResult.execute(
-            "SELECT data FROM messages WHERE jid=? AND id=?",
-            [arg, arg2],
-          );
-          if (item[0]) {
-            return callback2(item[0].data);
-          } else {
-            return null;
-          }
-        } catch (err) {
-          console.error("[MYSQL] Load error:", err.message);
-          return null;
-        }
-      },
-      async incrementCount(arg, arg2) {
-        try {
-          const getConnResult = await this.getConn();
-          await getConnResult.execute(
-            "INSERT INTO message_counts(chat_id, user_id, count) VALUES(?,?,1)\n             ON DUPLICATE KEY UPDATE count = count + 1",
-            [arg, arg2],
-          );
-        } catch (err) {
-          console.error("[MYSQL] Increment count error:", err.message);
-        }
-      },
-      async getCount(arg, arg2) {
-        try {
-          const getConnResult = await this.getConn();
-          const [item] = await getConnResult.execute(
-            "SELECT count FROM message_counts WHERE chat_id=? AND user_id=?",
-            [arg, arg2],
-          );
-          if (item[0]) {
-            return item[0].count;
-          } else {
-            return 0;
-          }
-        } catch (err) {
-          console.error("[MYSQL] Get count error:", err.message);
-          return 0;
-        }
-      },
-      async getAllCounts() {
-        try {
-          const getConnResult = await this.getConn();
-          const [item] = await getConnResult.execute(
-            "SELECT chat_id, user_id, count FROM message_counts",
-          );
-          const options4 = {
-            isPublic: true,
-            messageCount: {},
-          };
-          item.forEach((entry) => {
-            if (!options4.messageCount[entry.chat_id]) {
-              options4.messageCount[entry.chat_id] = {};
-            }
-            options4.messageCount[entry.chat_id][entry.user_id] = entry.count;
-          });
-          const [item2] = await getConnResult.execute(
-            "SELECT value FROM metadata WHERE `key`='isPublic'",
-          );
-          if (item2[0]) {
-            options4.isPublic = item2[0].value === "true";
-          }
-          return options4;
-        } catch (err) {
-          console.error("[MYSQL] Get all counts error:", err.message);
-          return {
-            isPublic: true,
-            messageCount: {},
-          };
-        }
-      },
-      async setPublicMode(toString) {
-        try {
-          const getConnResult = await this.getConn();
-          await getConnResult.execute(
-            "INSERT INTO metadata(`key`, value) VALUES('isPublic', ?)\n             ON DUPLICATE KEY UPDATE value=VALUES(value)",
-            [toString.toString()],
-          );
-        } catch (err) {
-          console.error("[MYSQL] Set public mode error:", err.message);
-        }
-      },
-      async setMetadata(arg, toString) {
-        try {
-          const getConnResult = await this.getConn();
-          await getConnResult.execute(
-            "INSERT INTO metadata(`key`, value) VALUES(?, ?)\n             ON DUPLICATE KEY UPDATE value=VALUES(value)",
-            [arg, toString.toString()],
-          );
-        } catch (err) {
-          console.error("[MYSQL] Set metadata error:", err.message);
-        }
-      },
-      async getMetadata(arg) {
-        try {
-          const getConnResult = await this.getConn();
-          const [item] = await getConnResult.execute("SELECT value FROM metadata WHERE `key`=?", [
-            arg,
-          ]);
-          if (item[0]) {
-            return item[0].value;
-          } else {
-            return null;
-          }
-        } catch (err) {
-          console.error("[MYSQL] Get metadata error:", err.message);
-          return null;
-        }
-      },
-      async saveContact(arg, arg2) {
-        try {
-          const getConnResult = await this.getConn();
-          await getConnResult.execute(
-            "INSERT INTO contacts(jid, name, notify, verified_name, ts) VALUES(?, ?, ?, ?, ?)\n             ON DUPLICATE KEY UPDATE name=VALUES(name), notify=VALUES(notify), verified_name=VALUES(verified_name), ts=VALUES(ts)",
-            [arg, arg2.name || "", arg2.notify || "", arg2.verifiedName || "", Date.now()],
-          );
-        } catch (err) {
-          console.error("[MYSQL] Save contact error:", err.message);
-        }
-      },
-      async getContact(arg) {
-        try {
-          const getConnResult = await this.getConn();
-          const [item] = await getConnResult.execute("SELECT * FROM contacts WHERE jid=?", [arg]);
-          return item[0] || null;
-        } catch (err) {
-          console.error("[MYSQL] Get contact error:", err.message);
-          return null;
-        }
-      },
-      async getAllContacts() {
-        try {
-          const getConnResult = await this.getConn();
-          const [item] = await getConnResult.execute("SELECT jid, name, notify FROM contacts");
-          const options4 = {};
-          item.forEach((entry) => {
-            options4[entry.jid] = {
-              id: entry.jid,
-              name: entry.name,
-              notify: entry.notify,
-            };
-          });
-          return options4;
-        } catch (err) {
-          console.error("[MYSQL] Get all contacts error:", err.message);
-          return {};
-        }
-      },
-      async saveChat(arg, arg2) {
-        try {
-          const getConnResult = await this.getConn();
-          await getConnResult.execute(
-            "INSERT INTO chats(jid, name, conversation_timestamp, unread_count, ts) VALUES(?, ?, ?, ?, ?)\n             ON DUPLICATE KEY UPDATE name=VALUES(name), conversation_timestamp=VALUES(conversation_timestamp), unread_count=VALUES(unread_count), ts=VALUES(ts)",
-            [
-              arg,
-              arg2.name || "",
-              arg2.conversationTimestamp || 0,
-              arg2.unreadCount || 0,
-              Date.now(),
-            ],
-          );
-        } catch (err) {
-          console.error("[MYSQL] Save chat error:", err.message);
-        }
-      },
-      async getChat(arg) {
-        try {
-          const getConnResult = await this.getConn();
-          const [item] = await getConnResult.execute("SELECT * FROM chats WHERE jid=?", [arg]);
-          return item[0] || null;
-        } catch (err) {
-          console.error("[MYSQL] Get chat error:", err.message);
-          return null;
-        }
-      },
-      async getAllChats() {
-        try {
-          const getConnResult = await this.getConn();
-          const [item] = await getConnResult.execute("SELECT * FROM chats");
-          const options4 = {};
-          item.forEach((entry) => {
-            options4[entry.jid] = {
-              id: entry.jid,
-              name: entry.name,
-              conversationTimestamp: entry.conversation_timestamp,
-              unreadCount: entry.unread_count,
-            };
-          });
-          return options4;
-        } catch (err) {
-          console.error("[MYSQL] Get all chats error:", err.message);
-          return {};
-        }
-      },
-      async deleteChat(arg) {
-        try {
-          const getConnResult = await this.getConn();
-          await getConnResult.execute("DELETE FROM chats WHERE jid=?", [arg]);
-        } catch (err) {
-          console.error("[MYSQL] Delete chat error:", err.message);
-        }
-      },
-      async saveSetting(arg, arg2, data) {
-        try {
-          const getConnResult = await this.getConn();
-          await getConnResult.execute(
-            "INSERT INTO settings(chat_id, `key`, value, ts) VALUES(?, ?, ?, ?)\n             ON DUPLICATE KEY UPDATE value=VALUES(value), ts=VALUES(ts)",
-            [arg, arg2, JSON.stringify(data), Date.now()],
-          );
-        } catch (err) {
-          console.error("[MYSQL] Save setting error:", err.message);
-        }
-      },
-      async getSetting(arg, arg2) {
-        try {
-          const getConnResult = await this.getConn();
-          const [item] = await getConnResult.execute(
-            "SELECT value FROM settings WHERE chat_id=? AND `key`=?",
-            [arg, arg2],
-          );
-          if (item[0]) {
-            return JSON.parse(item[0].value);
-          } else {
-            return null;
-          }
-        } catch (err) {
-          console.error("[MYSQL] Get setting error:", err.message);
-          return null;
-        }
-      },
-      async getAllSettings(arg) {
-        try {
-          const getConnResult = await this.getConn();
-          const [item] = await getConnResult.execute(
-            "SELECT `key`, value FROM settings WHERE chat_id=?",
-            [arg],
-          );
-          const options4 = {};
-          item.forEach((msg) => {
-            options4[msg.key] = JSON.parse(msg.value);
-          });
-          return options4;
-        } catch (err) {
-          console.error("[MYSQL] Get all settings error:", err.message);
-          return {};
-        }
-      },
-      async cleanup() {
-        try {
-          const getConnResult = await this.getConn();
-          const [item] = await getConnResult.execute("DELETE FROM messages WHERE ts < ?", [
-            Date.now() - count2,
-          ]);
-          if (item.affectedRows > 0) {
-            console.log("[MYSQL] Cleaned up " + item.affectedRows + " old messages");
-          }
-        } catch (err) {
-          console.error("[MYSQL] Cleanup error:", err.message);
-        }
-      },
-      async close() {
-        try {
-          if (value3) {
-            await value3.end();
-            value3 = null;
-            console.log("[MYSQL] Connection closed");
-          }
-        } catch (err) {
-          console.error("[MYSQL] Close error:", err.message);
-        }
-      },
-    };
-    text3 = "mysql";
-    memory = options2.mysql;
-    value("store", "MySQL enabled - Unlimited storage with persistence");
-  } catch (err) {
-    value("warning", "MySQL initialization failed: " + err.message);
-  }
-}
-if (text3 === "memory" && DB_URL) {
-  try {
-    const createRequireResultResult = createRequireResult("better-sqlite3");
-    const dirnameResult = path.dirname(DB_URL);
-    if (!fs.existsSync(dirnameResult)) {
-      fs.mkdirSync(dirnameResult, {
-        recursive: true,
-      });
+
+/**
+ * Wraps an adapter method so any error is logged as "[TAG] <What> error: ..." and `fallback`
+ * is returned instead. Works for both sync and async methods and keeps `this`.
+ */
+function guarded(tag, what, fallback, fn) {
+  const fail = (err) => {
+    console.error("[" + tag + "] " + what + " error:", err.message);
+    return typeof fallback === "function" ? fallback() : fallback;
+  };
+  return function (...args) {
+    try {
+      const result = fn.apply(this, args);
+      return result && typeof result.then === "function" ? result.catch(fail) : result;
+    } catch (err) {
+      return fail(err);
     }
-    const createRequireResultResult2 = new createRequireResultResult(DB_URL);
-    createRequireResultResult2.pragma("journal_mode = WAL");
-    createRequireResultResult2.pragma("synchronous = NORMAL");
-    createRequireResultResult2.pragma("cache_size = -64000");
-    createRequireResultResult2.pragma("temp_store = MEMORY");
-    createRequireResultResult2
-      .prepare(
-        "\n      CREATE TABLE IF NOT EXISTS messages (\n        jid TEXT NOT NULL,\n        id TEXT PRIMARY KEY,\n        ts INTEGER NOT NULL,\n        data BLOB NOT NULL\n      )\n    ",
-      )
-      .run();
-    createRequireResultResult2
-      .prepare("CREATE INDEX IF NOT EXISTS idx_messages_jid ON messages(jid)")
-      .run();
-    createRequireResultResult2
-      .prepare("CREATE INDEX IF NOT EXISTS idx_messages_ts ON messages(ts)")
-      .run();
-    createRequireResultResult2
-      .prepare(
-        "\n      CREATE TABLE IF NOT EXISTS message_counts (\n        chat_id TEXT NOT NULL,\n        user_id TEXT NOT NULL,\n        count INTEGER DEFAULT 0,\n        PRIMARY KEY (chat_id, user_id)\n      )\n    ",
-      )
-      .run();
-    createRequireResultResult2
-      .prepare(
-        "\n      CREATE TABLE IF NOT EXISTS metadata (\n        key TEXT PRIMARY KEY,\n        value TEXT\n      )\n    ",
-      )
-      .run();
-    createRequireResultResult2
-      .prepare(
-        "\n      CREATE TABLE IF NOT EXISTS contacts (\n        jid TEXT PRIMARY KEY,\n        name TEXT,\n        notify TEXT,\n        verified_name TEXT,\n        ts INTEGER NOT NULL\n      )\n    ",
-      )
-      .run();
-    createRequireResultResult2
-      .prepare(
-        "\n      CREATE TABLE IF NOT EXISTS chats (\n        jid TEXT PRIMARY KEY,\n        name TEXT,\n        conversation_timestamp INTEGER,\n        unread_count INTEGER DEFAULT 0,\n        ts INTEGER NOT NULL\n      )\n    ",
-      )
-      .run();
-    createRequireResultResult2
-      .prepare(
-        "\n      CREATE TABLE IF NOT EXISTS settings (\n        chat_id TEXT NOT NULL,\n        key TEXT NOT NULL,\n        value TEXT,\n        ts INTEGER NOT NULL,\n        PRIMARY KEY (chat_id, key)\n      )\n    ",
-      )
-      .run();
-    const prepareResult = createRequireResultResult2.prepare(
-      "INSERT OR REPLACE INTO messages VALUES (?,?,?,?)",
-    );
-    const prepareResult2 = createRequireResultResult2.prepare(
-      "SELECT data FROM messages WHERE jid=? AND id=?",
-    );
-    const prepareResult3 = createRequireResultResult2.prepare("DELETE FROM messages WHERE ts < ?");
-    const prepareResult4 = createRequireResultResult2.prepare(
-      "SELECT COUNT(*) as count FROM messages WHERE jid=?",
-    );
-    const prepareResult5 = createRequireResultResult2.prepare(
-      "\n      DELETE FROM messages WHERE jid=? AND id IN (\n        SELECT id FROM messages WHERE jid=? ORDER BY ts ASC LIMIT ?\n      )\n    ",
-    );
-    const prepareResult6 = createRequireResultResult2.prepare(
-      "\n      INSERT INTO message_counts(chat_id, user_id, count) VALUES(?,?,1)\n      ON CONFLICT(chat_id, user_id) DO UPDATE SET count = count + 1\n    ",
-    );
-    const prepareResult7 = createRequireResultResult2.prepare(
-      "SELECT count FROM message_counts WHERE chat_id=? AND user_id=?",
-    );
-    const prepareResult8 = createRequireResultResult2.prepare(
-      "SELECT chat_id, user_id, count FROM message_counts",
-    );
-    const prepareResult9 = createRequireResultResult2.prepare(
-      "SELECT value FROM metadata WHERE key='isPublic'",
-    );
-    const prepareResult10 = createRequireResultResult2.prepare(
-      "INSERT OR REPLACE INTO metadata(key, value) VALUES('isPublic', ?)",
-    );
-    const prepareResult11 = createRequireResultResult2.prepare(
-      "SELECT value FROM metadata WHERE key=?",
-    );
-    const prepareResult12 = createRequireResultResult2.prepare(
-      "INSERT OR REPLACE INTO metadata(key, value) VALUES(?, ?)",
-    );
-    const prepareResult13 = createRequireResultResult2.prepare(
-      "INSERT OR REPLACE INTO contacts(jid, name, notify, verified_name, ts) VALUES(?, ?, ?, ?, ?)",
-    );
-    const prepareResult14 = createRequireResultResult2.prepare(
-      "SELECT * FROM contacts WHERE jid=?",
-    );
-    const prepareResult15 = createRequireResultResult2.prepare(
-      "SELECT jid, name, notify FROM contacts",
-    );
-    const prepareResult16 = createRequireResultResult2.prepare(
-      "INSERT OR REPLACE INTO chats(jid, name, conversation_timestamp, unread_count, ts) VALUES(?, ?, ?, ?, ?)",
-    );
-    const prepareResult17 = createRequireResultResult2.prepare("SELECT * FROM chats WHERE jid=?");
-    const prepareResult18 = createRequireResultResult2.prepare("SELECT * FROM chats");
-    const prepareResult19 = createRequireResultResult2.prepare("DELETE FROM chats WHERE jid=?");
-    const prepareResult20 = createRequireResultResult2.prepare(
-      "INSERT OR REPLACE INTO settings(chat_id, key, value, ts) VALUES(?, ?, ?, ?)",
-    );
-    const prepareResult21 = createRequireResultResult2.prepare(
-      "SELECT value FROM settings WHERE chat_id=? AND key=?",
-    );
-    const prepareResult22 = createRequireResultResult2.prepare(
-      "SELECT key, value FROM settings WHERE chat_id=?",
-    );
-    options3.sqlite = {
-      save(arg, arg2, arg3) {
-        try {
-          prepareResult.run(arg, arg2, Date.now(), callback(arg3));
-          const { count } = prepareResult4.get(arg);
-          if (count > options2.sqlite) {
-            const value3 = count - options2.sqlite;
-            prepareResult5.run(arg, arg, value3);
-          }
-        } catch (err) {
-          console.error("[SQLITE] Save error:", err.message);
-        }
-      },
-      load(arg, arg2) {
-        try {
-          const cached = prepareResult2.get(arg, arg2);
-          if (cached) {
-            return callback2(cached.data);
-          } else {
-            return null;
-          }
-        } catch (err) {
-          console.error("[SQLITE] Load error:", err.message);
-          return null;
-        }
-      },
-      incrementCount(arg, arg2) {
-        try {
-          prepareResult6.run(arg, arg2);
-        } catch (err) {
-          console.error("[SQLITE] Increment count error:", err.message);
-        }
-      },
-      getCount(arg, arg2) {
-        try {
-          const cached = prepareResult7.get(arg, arg2);
-          if (cached) {
-            return cached.count;
-          } else {
-            return 0;
-          }
-        } catch (err) {
-          console.error("[SQLITE] Get count error:", err.message);
-          return 0;
-        }
-      },
-      getAllCounts() {
-        try {
-          const allResult = prepareResult8.all();
-          const options4 = {
-            isPublic: true,
-            messageCount: {},
-          };
-          allResult.forEach((entry) => {
-            if (!options4.messageCount[entry.chat_id]) {
-              options4.messageCount[entry.chat_id] = {};
-            }
-            options4.messageCount[entry.chat_id][entry.user_id] = entry.count;
-          });
-          const cached = prepareResult9.get();
-          if (cached) {
-            options4.isPublic = cached.value === "true";
-          }
-          return options4;
-        } catch (err) {
-          console.error("[SQLITE] Get all counts error:", err.message);
-          return {
-            isPublic: true,
-            messageCount: {},
-          };
-        }
-      },
-      setPublicMode(toString) {
-        try {
-          prepareResult10.run(toString.toString());
-        } catch (err) {
-          console.error("[SQLITE] Set public mode error:", err.message);
-        }
-      },
-      setMetadata(arg, toString) {
-        try {
-          prepareResult12.run(arg, toString.toString());
-        } catch (err) {
-          console.error("[SQLITE] Set metadata error:", err.message);
-        }
-      },
-      getMetadata(arg) {
-        try {
-          const cached = prepareResult11.get(arg);
-          if (cached) {
-            return cached.value;
-          } else {
-            return null;
-          }
-        } catch (err) {
-          console.error("[SQLITE] Get metadata error:", err.message);
-          return null;
-        }
-      },
-      saveContact(arg, arg2) {
-        try {
-          prepareResult13.run(
-            arg,
-            arg2.name || "",
-            arg2.notify || "",
-            arg2.verifiedName || "",
-            Date.now(),
-          );
-        } catch (err) {
-          console.error("[SQLITE] Save contact error:", err.message);
-        }
-      },
-      getContact(arg) {
-        try {
-          return prepareResult14.get(arg) || null;
-        } catch (err) {
-          console.error("[SQLITE] Get contact error:", err.message);
-          return null;
-        }
-      },
-      getAllContacts() {
-        try {
-          const allResult = prepareResult15.all();
-          const options4 = {};
-          allResult.forEach((entry) => {
-            options4[entry.jid] = {
-              id: entry.jid,
-              name: entry.name,
-              notify: entry.notify,
-            };
-          });
-          return options4;
-        } catch (err) {
-          console.error("[SQLITE] Get all contacts error:", err.message);
-          return {};
-        }
-      },
-      saveChat(arg, arg2) {
-        try {
-          prepareResult16.run(
-            arg,
-            arg2.name || "",
-            arg2.conversationTimestamp || 0,
-            arg2.unreadCount || 0,
-            Date.now(),
-          );
-        } catch (err) {
-          console.error("[SQLITE] Save chat error:", err.message);
-        }
-      },
-      getChat(arg) {
-        try {
-          return prepareResult17.get(arg) || null;
-        } catch (err) {
-          console.error("[SQLITE] Get chat error:", err.message);
-          return null;
-        }
-      },
-      getAllChats() {
-        try {
-          const allResult = prepareResult18.all();
-          const options4 = {};
-          allResult.forEach((entry) => {
-            options4[entry.jid] = {
-              id: entry.jid,
-              name: entry.name,
-              conversationTimestamp: entry.conversation_timestamp,
-              unreadCount: entry.unread_count,
-            };
-          });
-          return options4;
-        } catch (err) {
-          console.error("[SQLITE] Get all chats error:", err.message);
-          return {};
-        }
-      },
-      deleteChat(arg) {
-        try {
-          prepareResult19.run(arg);
-        } catch (err) {
-          console.error("[SQLITE] Delete chat error:", err.message);
-        }
-      },
-      saveSetting(arg, arg2, data) {
-        try {
-          prepareResult20.run(arg, arg2, JSON.stringify(data), Date.now());
-        } catch (err) {
-          console.error("[SQLITE] Save setting error:", err.message);
-        }
-      },
-      getSetting(arg, arg2) {
-        try {
-          const cached = prepareResult21.get(arg, arg2);
-          if (cached) {
-            return JSON.parse(cached.value);
-          } else {
-            return null;
-          }
-        } catch (err) {
-          console.error("[SQLITE] Get setting error:", err.message);
-          return null;
-        }
-      },
-      getAllSettings(arg) {
-        try {
-          const allResult = prepareResult22.all(arg);
-          const options4 = {};
-          allResult.forEach((msg) => {
-            options4[msg.key] = JSON.parse(msg.value);
-          });
-          return options4;
-        } catch (err) {
-          console.error("[SQLITE] Get all settings error:", err.message);
-          return {};
-        }
-      },
-      cleanup() {
-        try {
-          const runResult = prepareResult3.run(Date.now() - count2);
-          if (runResult.changes > 0) {
-            console.log("[SQLITE] Cleaned up " + runResult.changes + " old messages");
-          }
-        } catch (err) {
-          console.error("[SQLITE] Cleanup error:", err.message);
-        }
-      },
-      close() {
-        try {
-          createRequireResultResult2.close();
-          console.log("[SQLITE] Database closed");
-        } catch (err) {
-          console.error("[SQLITE] Close error:", err.message);
-        }
-      },
+  };
+}
+
+const emptyCounts = () => ({ isPublic: true, messageCount: {} });
+const emptyMap = () => ({});
+
+/** [{chatId, userId, count}] -> { chatId: { userId: count } } */
+function groupCounts(entries) {
+  const grouped = {};
+  for (const { chatId, userId, count } of entries) {
+    if (!grouped[chatId]) grouped[chatId] = {};
+    grouped[chatId][userId] = count;
+  }
+  return grouped;
+}
+
+const toContactMap = (rows) => {
+  const map = {};
+  for (const row of rows) map[row.jid] = { id: row.jid, name: row.name, notify: row.notify };
+  return map;
+};
+
+/** `columns` maps row field names (camelCase for Mongo, snake_case for SQL). */
+const toChatMap = (rows, timestampField, unreadField) => {
+  const map = {};
+  for (const row of rows) {
+    map[row.jid] = {
+      id: row.jid,
+      name: row.name,
+      conversationTimestamp: row[timestampField],
+      unreadCount: row[unreadField],
     };
-    text3 = "sqlite";
-    memory = options2.sqlite;
-    value(
-      "store",
-      "SQLite enabled - Max " + options2.sqlite + " messages per chat with persistence",
-    );
+  }
+  return map;
+};
+
+const contactValues = (jid, contact) => [
+  jid,
+  contact.name || "",
+  contact.notify || "",
+  contact.verifiedName || "",
+  Date.now(),
+];
+
+const chatValues = (jid, chat) => [
+  jid,
+  chat.name || "",
+  chat.conversationTimestamp || 0,
+  chat.unreadCount || 0,
+  Date.now(),
+];
+
+// ───────────────────────────── MongoDB backend ─────────────────────────────
+
+function createMongoAdapter() {
+  const mongoose = require("mongoose");
+  const { Schema } = mongoose;
+
+  const messageSchema = new Schema({
+    jid: { type: String, index: true },
+    id: { type: String, unique: true },
+    data: Buffer,
+    ts: { type: Number, index: true },
+  });
+
+  const messageCountSchema = new Schema({
+    chatId: { type: String, required: true },
+    userId: { type: String, required: true },
+    count: { type: Number, default: 0 },
+  });
+  messageCountSchema.index({ chatId: 1, userId: 1 }, { unique: true });
+
+  const metadataSchema = new Schema({
+    key: { type: String, unique: true, required: true },
+    value: { type: String, required: true },
+  });
+
+  const contactSchema = new Schema({
+    jid: { type: String, unique: true, required: true },
+    name: { type: String, default: "" },
+    notify: String,
+    verifiedName: String,
+    ts: { type: Number, default: Date.now },
+  });
+
+  const chatSchema = new Schema({
+    jid: { type: String, unique: true, required: true },
+    name: String,
+    conversationTimestamp: Number,
+    unreadCount: { type: Number, default: 0 },
+    ts: { type: Number, default: Date.now },
+  });
+
+  const settingSchema = new Schema({
+    chatId: { type: String, required: true },
+    key: { type: String, required: true },
+    value: Schema.Types.Mixed,
+    ts: { type: Number, default: Date.now },
+  });
+  settingSchema.index({ chatId: 1, key: 1 }, { unique: true });
+
+  mongoose.connect(MONGO_URL).catch((err) => console.error("[MONGO] Connection error:", err));
+
+  const Message = mongoose.model("Message", messageSchema);
+  const MessageCount = mongoose.model("MessageCount", messageCountSchema);
+  const Metadata = mongoose.model("Metadata", metadataSchema);
+  const Contact = mongoose.model("Contact", contactSchema);
+  const Chat = mongoose.model("Chat", chatSchema);
+  const Setting = mongoose.model("Setting", settingSchema);
+
+  const upsert = { upsert: true };
+  const g = (what, fallback, fn) => guarded("MONGO", what, fallback, fn);
+
+  return {
+    save: g("Save", undefined, async (jid, id, message) => {
+      await Message.updateOne({ jid, id }, { data: compress(message), ts: Date.now() }, upsert);
+    }),
+
+    load: g("Load", null, async (jid, id) => {
+      const found = await Message.findOne({ jid, id });
+      return found ? decompress(found.data) : null;
+    }),
+
+    incrementCount: g("Increment count", undefined, async (chatId, userId) => {
+      await MessageCount.updateOne({ chatId, userId }, { $inc: { count: 1 } }, upsert);
+    }),
+
+    getCount: g("Get count", 0, async (chatId, userId) => {
+      const found = await MessageCount.findOne({ chatId, userId });
+      return found ? found.count : 0;
+    }),
+
+    getAllCounts: g("Get all counts", emptyCounts, async () => {
+      const rows = await MessageCount.find({});
+      const result = { isPublic: true, messageCount: groupCounts(rows) };
+      const flag = await Metadata.findOne({ key: "isPublic" });
+      if (flag) result.isPublic = flag.value === "true";
+      return result;
+    }),
+
+    setPublicMode: g("Set public mode", undefined, async (value) => {
+      await Metadata.updateOne({ key: "isPublic" }, { key: "isPublic", value: value.toString() }, upsert);
+    }),
+
+    setMetadata: g("Set metadata", undefined, async (key, value) => {
+      await Metadata.updateOne({ key }, { key, value: value.toString() }, upsert);
+    }),
+
+    getMetadata: g("Get metadata", null, async (key) => {
+      const found = await Metadata.findOne({ key });
+      return found ? found.value : null;
+    }),
+
+    saveContact: g("Save contact", undefined, async (jid, contact) => {
+      await Contact.updateOne({ jid }, { ...contact, jid, ts: Date.now() }, upsert);
+    }),
+
+    getContact: g("Get contact", null, async (jid) => Contact.findOne({ jid })),
+
+    getAllContacts: g("Get all contacts", emptyMap, async () => toContactMap(await Contact.find({}))),
+
+    saveChat: g("Save chat", undefined, async (jid, chat) => {
+      await Chat.updateOne({ jid }, { ...chat, jid, ts: Date.now() }, upsert);
+    }),
+
+    getChat: g("Get chat", null, async (jid) => Chat.findOne({ jid })),
+
+    getAllChats: g("Get all chats", emptyMap, async () =>
+      toChatMap(await Chat.find({}), "conversationTimestamp", "unreadCount"),
+    ),
+
+    deleteChat: g("Delete chat", undefined, async (jid) => {
+      await Chat.deleteOne({ jid });
+    }),
+
+    saveSetting: g("Save setting", undefined, async (chatId, key, value) => {
+      await Setting.updateOne({ chatId, key }, { chatId, key, value, ts: Date.now() }, upsert);
+    }),
+
+    getSetting: g("Get setting", null, async (chatId, key) => {
+      const found = await Setting.findOne({ chatId, key });
+      return found ? found.value : null;
+    }),
+
+    getAllSettings: g("Get all settings", emptyMap, async (chatId) => {
+      const rows = await Setting.find({ chatId });
+      const settings = {};
+      for (const row of rows) settings[row.key] = row.value;
+      return settings;
+    }),
+
+    cleanup: g("Cleanup", undefined, async () => {
+      const result = await Message.deleteMany({ ts: { $lt: Date.now() - MESSAGE_RETENTION_MS } });
+      if (result.deletedCount > 0) {
+        console.log("[MONGO] Cleaned up " + result.deletedCount + " old messages");
+      }
+    }),
+
+    close: g("Close", undefined, async () => {
+      await mongoose.connection.close();
+      console.log("[MONGO] Connection closed");
+    }),
+  };
+}
+
+// ───────────────────────────── PostgreSQL backend ─────────────────────────────
+
+function createPostgresAdapter() {
+  const { Pool } = require("pg");
+
+  const pool = new Pool({
+    connectionString: POSTGRES_URL,
+    ssl: { rejectUnauthorized: false },
+    max: 20,
+    min: 2,
+    idleTimeoutMillis: 60000,
+    connectionTimeoutMillis: 10000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000,
+  });
+  pool.on("error", (error) => {
+    log("error", "PostgreSQL pool error: " + error.message);
+  });
+
+  const SCHEMA = [
+    `CREATE TABLE IF NOT EXISTS messages (
+       jid TEXT NOT NULL,
+       id TEXT PRIMARY KEY,
+       ts BIGINT NOT NULL,
+       data BYTEA NOT NULL
+     )`,
+    "CREATE INDEX IF NOT EXISTS idx_messages_jid ON messages(jid)",
+    "CREATE INDEX IF NOT EXISTS idx_messages_ts ON messages(ts)",
+    `CREATE TABLE IF NOT EXISTS message_counts (
+       chat_id TEXT NOT NULL,
+       user_id TEXT NOT NULL,
+       count INTEGER DEFAULT 0,
+       PRIMARY KEY (chat_id, user_id)
+     )`,
+    `CREATE TABLE IF NOT EXISTS metadata (
+       key TEXT PRIMARY KEY,
+       value TEXT
+     )`,
+    `CREATE TABLE IF NOT EXISTS contacts (
+       jid TEXT PRIMARY KEY,
+       name TEXT,
+       notify TEXT,
+       verified_name TEXT,
+       ts BIGINT NOT NULL
+     )`,
+    `CREATE TABLE IF NOT EXISTS chats (
+       jid TEXT PRIMARY KEY,
+       name TEXT,
+       conversation_timestamp BIGINT,
+       unread_count INTEGER DEFAULT 0,
+       ts BIGINT NOT NULL
+     )`,
+    `CREATE TABLE IF NOT EXISTS settings (
+       chat_id TEXT NOT NULL,
+       key TEXT NOT NULL,
+       value TEXT,
+       ts BIGINT NOT NULL,
+       PRIMARY KEY (chat_id, key)
+     )`,
+  ];
+
+  let initialized = false;
+  let initPromise = null;
+
+  /** Creates the tables once (concurrent callers share the same promise). */
+  function init() {
+    if (initialized) return Promise.resolve();
+    if (initPromise) return initPromise;
+    initPromise = (async () => {
+      try {
+        const client = await pool.connect();
+        try {
+          for (const statement of SCHEMA) await client.query(statement);
+          initialized = true;
+          log("store", "PostgreSQL connected and tables ready");
+        } finally {
+          client.release();
+        }
+      } catch (err) {
+        log("error", "PostgreSQL init error: " + err.message);
+        initPromise = null;
+        throw err;
+      }
+    })();
+    return initPromise;
+  }
+
+  /** Runs `work(client)` on a pooled connection (tables are created first). */
+  async function withClient(work) {
+    await init();
+    const client = await pool.connect();
+    try {
+      return await work(client);
+    } finally {
+      client.release();
+    }
+  }
+
+  const g = (what, fallback, fn) => guarded("POSTGRES", what, fallback, fn);
+
+  return {
+    init,
+
+    save: g("Save", undefined, (jid, id, message) =>
+      withClient((db) =>
+        db.query(
+          `INSERT INTO messages(jid,id,ts,data) VALUES($1,$2,$3,$4)
+           ON CONFLICT (id) DO UPDATE SET data=$4, ts=$3`,
+          [jid, id, Date.now(), compress(message)],
+        ),
+      ),
+    ),
+
+    load: g("Load", null, (jid, id) =>
+      withClient(async (db) => {
+        const result = await db.query("SELECT data FROM messages WHERE jid=$1 AND id=$2", [jid, id]);
+        return result.rows[0] ? decompress(result.rows[0].data) : null;
+      }),
+    ),
+
+    incrementCount: g("Increment count", undefined, (chatId, userId) =>
+      withClient((db) =>
+        db.query(
+          `INSERT INTO message_counts(chat_id, user_id, count) VALUES($1,$2,1)
+           ON CONFLICT (chat_id, user_id) DO UPDATE SET count = message_counts.count + 1`,
+          [chatId, userId],
+        ),
+      ),
+    ),
+
+    getCount: g("Get count", 0, (chatId, userId) =>
+      withClient(async (db) => {
+        const result = await db.query(
+          "SELECT count FROM message_counts WHERE chat_id=$1 AND user_id=$2",
+          [chatId, userId],
+        );
+        return result.rows[0] ? result.rows[0].count : 0;
+      }),
+    ),
+
+    getAllCounts: g("Get all counts", emptyCounts, () =>
+      withClient(async (db) => {
+        const counts = await db.query("SELECT chat_id, user_id, count FROM message_counts");
+        const result = {
+          isPublic: true,
+          messageCount: groupCounts(
+            counts.rows.map((r) => ({ chatId: r.chat_id, userId: r.user_id, count: r.count })),
+          ),
+        };
+        const flag = await db.query("SELECT value FROM metadata WHERE key='isPublic'");
+        if (flag.rows[0]) result.isPublic = flag.rows[0].value === "true";
+        return result;
+      }),
+    ),
+
+    setPublicMode: g("Set public mode", undefined, (value) =>
+      withClient((db) =>
+        db.query(
+          `INSERT INTO metadata(key, value) VALUES('isPublic', $1)
+           ON CONFLICT (key) DO UPDATE SET value=$1`,
+          [value.toString()],
+        ),
+      ),
+    ),
+
+    setMetadata: g("Set metadata", undefined, (key, value) =>
+      withClient((db) =>
+        db.query(
+          `INSERT INTO metadata(key, value) VALUES($1, $2)
+           ON CONFLICT (key) DO UPDATE SET value=$2`,
+          [key, value.toString()],
+        ),
+      ),
+    ),
+
+    getMetadata: g("Get metadata", null, (key) =>
+      withClient(async (db) => {
+        const result = await db.query("SELECT value FROM metadata WHERE key=$1", [key]);
+        return result.rows[0] ? result.rows[0].value : null;
+      }),
+    ),
+
+    saveContact: g("Save contact", undefined, (jid, contact) =>
+      withClient((db) =>
+        db.query(
+          `INSERT INTO contacts(jid, name, notify, verified_name, ts) VALUES($1, $2, $3, $4, $5)
+           ON CONFLICT (jid) DO UPDATE SET name=$2, notify=$3, verified_name=$4, ts=$5`,
+          contactValues(jid, contact),
+        ),
+      ),
+    ),
+
+    getContact: g("Get contact", null, (jid) =>
+      withClient(async (db) => {
+        const result = await db.query("SELECT * FROM contacts WHERE jid=$1", [jid]);
+        return result.rows[0] || null;
+      }),
+    ),
+
+    getAllContacts: g("Get all contacts", emptyMap, () =>
+      withClient(async (db) => {
+        const result = await db.query("SELECT jid, name, notify FROM contacts");
+        return toContactMap(result.rows);
+      }),
+    ),
+
+    saveChat: g("Save chat", undefined, (jid, chat) =>
+      withClient((db) =>
+        db.query(
+          `INSERT INTO chats(jid, name, conversation_timestamp, unread_count, ts) VALUES($1, $2, $3, $4, $5)
+           ON CONFLICT (jid) DO UPDATE SET name=$2, conversation_timestamp=$3, unread_count=$4, ts=$5`,
+          chatValues(jid, chat),
+        ),
+      ),
+    ),
+
+    getChat: g("Get chat", null, (jid) =>
+      withClient(async (db) => {
+        const result = await db.query("SELECT * FROM chats WHERE jid=$1", [jid]);
+        return result.rows[0] || null;
+      }),
+    ),
+
+    getAllChats: g("Get all chats", emptyMap, () =>
+      withClient(async (db) => {
+        const result = await db.query("SELECT * FROM chats");
+        return toChatMap(result.rows, "conversation_timestamp", "unread_count");
+      }),
+    ),
+
+    deleteChat: g("Delete chat", undefined, (jid) =>
+      withClient((db) => db.query("DELETE FROM chats WHERE jid=$1", [jid])),
+    ),
+
+    saveSetting: g("Save setting", undefined, (chatId, key, value) =>
+      withClient((db) =>
+        db.query(
+          `INSERT INTO settings(chat_id, key, value, ts) VALUES($1, $2, $3, $4)
+           ON CONFLICT (chat_id, key) DO UPDATE SET value=$3, ts=$4`,
+          [chatId, key, JSON.stringify(value), Date.now()],
+        ),
+      ),
+    ),
+
+    getSetting: g("Get setting", null, (chatId, key) =>
+      withClient(async (db) => {
+        const result = await db.query(
+          "SELECT value FROM settings WHERE chat_id=$1 AND key=$2",
+          [chatId, key],
+        );
+        return result.rows[0] ? JSON.parse(result.rows[0].value) : null;
+      }),
+    ),
+
+    getAllSettings: g("Get all settings", emptyMap, (chatId) =>
+      withClient(async (db) => {
+        const result = await db.query("SELECT key, value FROM settings WHERE chat_id=$1", [chatId]);
+        const settings = {};
+        for (const row of result.rows) settings[row.key] = JSON.parse(row.value);
+        return settings;
+      }),
+    ),
+
+    cleanup: g("Cleanup", undefined, () =>
+      withClient(async (db) => {
+        const result = await db.query("DELETE FROM messages WHERE ts < $1", [
+          Date.now() - MESSAGE_RETENTION_MS,
+        ]);
+        if (result.rowCount > 0) {
+          console.log("[POSTGRES] Cleaned up " + result.rowCount + " old messages");
+        }
+      }),
+    ),
+
+    close: g("Close", undefined, async () => {
+      await pool.end();
+      console.log("[POSTGRES] Pool closed");
+    }),
+  };
+}
+
+// ───────────────────────────── MySQL backend ─────────────────────────────
+
+function createMysqlAdapter() {
+  const mysql = require("mysql2/promise");
+
+  const MAX_CONNECT_ATTEMPTS = 3;
+  const TABLE_OPTIONS = "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
+
+  const SCHEMA = [
+    `CREATE TABLE IF NOT EXISTS messages (
+       jid VARCHAR(255) NOT NULL,
+       id VARCHAR(255) PRIMARY KEY,
+       ts BIGINT NOT NULL,
+       data LONGBLOB NOT NULL,
+       INDEX idx_jid (jid),
+       INDEX idx_ts (ts)
+     ) ${TABLE_OPTIONS}`,
+    `CREATE TABLE IF NOT EXISTS message_counts (
+       chat_id VARCHAR(255) NOT NULL,
+       user_id VARCHAR(255) NOT NULL,
+       count INT DEFAULT 0,
+       PRIMARY KEY (chat_id, user_id)
+     ) ${TABLE_OPTIONS}`,
+    `CREATE TABLE IF NOT EXISTS metadata (
+       \`key\` VARCHAR(255) PRIMARY KEY,
+       value TEXT
+     ) ${TABLE_OPTIONS}`,
+    `CREATE TABLE IF NOT EXISTS contacts (
+       jid VARCHAR(255) PRIMARY KEY,
+       name TEXT,
+       notify TEXT,
+       verified_name TEXT,
+       ts BIGINT NOT NULL
+     ) ${TABLE_OPTIONS}`,
+    `CREATE TABLE IF NOT EXISTS chats (
+       jid VARCHAR(255) PRIMARY KEY,
+       name TEXT,
+       conversation_timestamp BIGINT,
+       unread_count INT DEFAULT 0,
+       ts BIGINT NOT NULL
+     ) ${TABLE_OPTIONS}`,
+    `CREATE TABLE IF NOT EXISTS settings (
+       chat_id VARCHAR(255) NOT NULL,
+       \`key\` VARCHAR(255) NOT NULL,
+       value TEXT,
+       ts BIGINT NOT NULL,
+       PRIMARY KEY (chat_id, \`key\`)
+     ) ${TABLE_OPTIONS}`,
+  ];
+
+  let connection = null; // the live connection
+  let connecting = null; // promise while a connection attempt is in flight
+  let attempts = 0;
+  let permanentlyFailed = false;
+
+  /** Returns the shared connection, creating it (and the tables) on first use. */
+  async function getConn() {
+    if (permanentlyFailed) {
+      throw new Error("MySQL connection permanently failed after multiple attempts");
+    }
+    if (connection) return connection;
+    if (connecting) return connecting;
+    if (attempts >= MAX_CONNECT_ATTEMPTS) {
+      permanentlyFailed = true;
+      log("error", "MySQL: Max connection attempts reached, disabling MySQL adapter");
+      throw new Error("Max MySQL connection attempts reached");
+    }
+    connecting = (async () => {
+      try {
+        attempts++;
+        connection = await mysql.createConnection(MYSQL_URL);
+        for (const statement of SCHEMA) await connection.execute(statement);
+        log("store", "MySQL connection established and tables ready");
+        return connection;
+      } catch (err) {
+        log("error", "MySQL connection error: " + err.message);
+        connecting = null;
+        connection = null;
+        throw err;
+      }
+    })();
+    return connecting;
+  }
+
+  /** Executes one statement and returns just the rows / result header. */
+  async function execute(sql, params) {
+    const db = await getConn();
+    const [result] = await db.execute(sql, params);
+    return result;
+  }
+
+  const g = (what, fallback, fn) => guarded("MYSQL", what, fallback, fn);
+
+  return {
+    getConn,
+
+    save: g("Save", undefined, async (jid, id, message) => {
+      await execute(
+        `INSERT INTO messages(jid,id,ts,data) VALUES(?,?,?,?)
+         ON DUPLICATE KEY UPDATE data=VALUES(data), ts=VALUES(ts)`,
+        [jid, id, Date.now(), compress(message)],
+      );
+    }),
+
+    load: g("Load", null, async (jid, id) => {
+      const rows = await execute("SELECT data FROM messages WHERE jid=? AND id=?", [jid, id]);
+      return rows[0] ? decompress(rows[0].data) : null;
+    }),
+
+    incrementCount: g("Increment count", undefined, async (chatId, userId) => {
+      await execute(
+        `INSERT INTO message_counts(chat_id, user_id, count) VALUES(?,?,1)
+         ON DUPLICATE KEY UPDATE count = count + 1`,
+        [chatId, userId],
+      );
+    }),
+
+    getCount: g("Get count", 0, async (chatId, userId) => {
+      const rows = await execute(
+        "SELECT count FROM message_counts WHERE chat_id=? AND user_id=?",
+        [chatId, userId],
+      );
+      return rows[0] ? rows[0].count : 0;
+    }),
+
+    getAllCounts: g("Get all counts", emptyCounts, async () => {
+      const rows = await execute("SELECT chat_id, user_id, count FROM message_counts");
+      const result = {
+        isPublic: true,
+        messageCount: groupCounts(
+          rows.map((r) => ({ chatId: r.chat_id, userId: r.user_id, count: r.count })),
+        ),
+      };
+      const flag = await execute("SELECT value FROM metadata WHERE `key`='isPublic'");
+      if (flag[0]) result.isPublic = flag[0].value === "true";
+      return result;
+    }),
+
+    setPublicMode: g("Set public mode", undefined, async (value) => {
+      await execute(
+        `INSERT INTO metadata(\`key\`, value) VALUES('isPublic', ?)
+         ON DUPLICATE KEY UPDATE value=VALUES(value)`,
+        [value.toString()],
+      );
+    }),
+
+    setMetadata: g("Set metadata", undefined, async (key, value) => {
+      await execute(
+        `INSERT INTO metadata(\`key\`, value) VALUES(?, ?)
+         ON DUPLICATE KEY UPDATE value=VALUES(value)`,
+        [key, value.toString()],
+      );
+    }),
+
+    getMetadata: g("Get metadata", null, async (key) => {
+      const rows = await execute("SELECT value FROM metadata WHERE `key`=?", [key]);
+      return rows[0] ? rows[0].value : null;
+    }),
+
+    saveContact: g("Save contact", undefined, async (jid, contact) => {
+      await execute(
+        `INSERT INTO contacts(jid, name, notify, verified_name, ts) VALUES(?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE name=VALUES(name), notify=VALUES(notify), verified_name=VALUES(verified_name), ts=VALUES(ts)`,
+        contactValues(jid, contact),
+      );
+    }),
+
+    getContact: g("Get contact", null, async (jid) => {
+      const rows = await execute("SELECT * FROM contacts WHERE jid=?", [jid]);
+      return rows[0] || null;
+    }),
+
+    getAllContacts: g("Get all contacts", emptyMap, async () =>
+      toContactMap(await execute("SELECT jid, name, notify FROM contacts")),
+    ),
+
+    saveChat: g("Save chat", undefined, async (jid, chat) => {
+      await execute(
+        `INSERT INTO chats(jid, name, conversation_timestamp, unread_count, ts) VALUES(?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE name=VALUES(name), conversation_timestamp=VALUES(conversation_timestamp), unread_count=VALUES(unread_count), ts=VALUES(ts)`,
+        chatValues(jid, chat),
+      );
+    }),
+
+    getChat: g("Get chat", null, async (jid) => {
+      const rows = await execute("SELECT * FROM chats WHERE jid=?", [jid]);
+      return rows[0] || null;
+    }),
+
+    getAllChats: g("Get all chats", emptyMap, async () =>
+      toChatMap(await execute("SELECT * FROM chats"), "conversation_timestamp", "unread_count"),
+    ),
+
+    deleteChat: g("Delete chat", undefined, async (jid) => {
+      await execute("DELETE FROM chats WHERE jid=?", [jid]);
+    }),
+
+    saveSetting: g("Save setting", undefined, async (chatId, key, value) => {
+      await execute(
+        `INSERT INTO settings(chat_id, \`key\`, value, ts) VALUES(?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE value=VALUES(value), ts=VALUES(ts)`,
+        [chatId, key, JSON.stringify(value), Date.now()],
+      );
+    }),
+
+    getSetting: g("Get setting", null, async (chatId, key) => {
+      const rows = await execute("SELECT value FROM settings WHERE chat_id=? AND `key`=?", [chatId, key]);
+      return rows[0] ? JSON.parse(rows[0].value) : null;
+    }),
+
+    getAllSettings: g("Get all settings", emptyMap, async (chatId) => {
+      const rows = await execute("SELECT `key`, value FROM settings WHERE chat_id=?", [chatId]);
+      const settings = {};
+      for (const row of rows) settings[row.key] = JSON.parse(row.value);
+      return settings;
+    }),
+
+    cleanup: g("Cleanup", undefined, async () => {
+      const result = await execute("DELETE FROM messages WHERE ts < ?", [
+        Date.now() - MESSAGE_RETENTION_MS,
+      ]);
+      if (result.affectedRows > 0) {
+        console.log("[MYSQL] Cleaned up " + result.affectedRows + " old messages");
+      }
+    }),
+
+    close: g("Close", undefined, async () => {
+      if (connection) {
+        await connection.end();
+        connection = null;
+        console.log("[MYSQL] Connection closed");
+      }
+    }),
+  };
+}
+
+// ───────────────────────────── SQLite backend ─────────────────────────────
+
+function createSqliteAdapter() {
+  const Database = require("better-sqlite3");
+
+  const directory = path.dirname(DB_URL);
+  if (!fs.existsSync(directory)) fs.mkdirSync(directory, { recursive: true });
+
+  const db = new Database(DB_URL);
+  db.pragma("journal_mode = WAL");
+  db.pragma("synchronous = NORMAL");
+  db.pragma("cache_size = -64000");
+  db.pragma("temp_store = MEMORY");
+
+  const SCHEMA = [
+    `CREATE TABLE IF NOT EXISTS messages (
+       jid TEXT NOT NULL,
+       id TEXT PRIMARY KEY,
+       ts INTEGER NOT NULL,
+       data BLOB NOT NULL
+     )`,
+    "CREATE INDEX IF NOT EXISTS idx_messages_jid ON messages(jid)",
+    "CREATE INDEX IF NOT EXISTS idx_messages_ts ON messages(ts)",
+    `CREATE TABLE IF NOT EXISTS message_counts (
+       chat_id TEXT NOT NULL,
+       user_id TEXT NOT NULL,
+       count INTEGER DEFAULT 0,
+       PRIMARY KEY (chat_id, user_id)
+     )`,
+    `CREATE TABLE IF NOT EXISTS metadata (
+       key TEXT PRIMARY KEY,
+       value TEXT
+     )`,
+    `CREATE TABLE IF NOT EXISTS contacts (
+       jid TEXT PRIMARY KEY,
+       name TEXT,
+       notify TEXT,
+       verified_name TEXT,
+       ts INTEGER NOT NULL
+     )`,
+    `CREATE TABLE IF NOT EXISTS chats (
+       jid TEXT PRIMARY KEY,
+       name TEXT,
+       conversation_timestamp INTEGER,
+       unread_count INTEGER DEFAULT 0,
+       ts INTEGER NOT NULL
+     )`,
+    `CREATE TABLE IF NOT EXISTS settings (
+       chat_id TEXT NOT NULL,
+       key TEXT NOT NULL,
+       value TEXT,
+       ts INTEGER NOT NULL,
+       PRIMARY KEY (chat_id, key)
+     )`,
+  ];
+  for (const statement of SCHEMA) db.prepare(statement).run();
+
+  const sql = {
+    insertMessage: db.prepare("INSERT OR REPLACE INTO messages VALUES (?,?,?,?)"),
+    selectMessage: db.prepare("SELECT data FROM messages WHERE jid=? AND id=?"),
+    deleteOldMessages: db.prepare("DELETE FROM messages WHERE ts < ?"),
+    countChatMessages: db.prepare("SELECT COUNT(*) as count FROM messages WHERE jid=?"),
+    trimChatMessages: db.prepare(`
+      DELETE FROM messages WHERE jid=? AND id IN (
+        SELECT id FROM messages WHERE jid=? ORDER BY ts ASC LIMIT ?
+      )
+    `),
+    incrementCount: db.prepare(`
+      INSERT INTO message_counts(chat_id, user_id, count) VALUES(?,?,1)
+      ON CONFLICT(chat_id, user_id) DO UPDATE SET count = count + 1
+    `),
+    selectCount: db.prepare("SELECT count FROM message_counts WHERE chat_id=? AND user_id=?"),
+    selectAllCounts: db.prepare("SELECT chat_id, user_id, count FROM message_counts"),
+    selectPublicFlag: db.prepare("SELECT value FROM metadata WHERE key='isPublic'"),
+    upsertPublicFlag: db.prepare("INSERT OR REPLACE INTO metadata(key, value) VALUES('isPublic', ?)"),
+    selectMetadata: db.prepare("SELECT value FROM metadata WHERE key=?"),
+    upsertMetadata: db.prepare("INSERT OR REPLACE INTO metadata(key, value) VALUES(?, ?)"),
+    upsertContact: db.prepare(
+      "INSERT OR REPLACE INTO contacts(jid, name, notify, verified_name, ts) VALUES(?, ?, ?, ?, ?)",
+    ),
+    selectContact: db.prepare("SELECT * FROM contacts WHERE jid=?"),
+    selectAllContacts: db.prepare("SELECT jid, name, notify FROM contacts"),
+    upsertChat: db.prepare(
+      "INSERT OR REPLACE INTO chats(jid, name, conversation_timestamp, unread_count, ts) VALUES(?, ?, ?, ?, ?)",
+    ),
+    selectChat: db.prepare("SELECT * FROM chats WHERE jid=?"),
+    selectAllChats: db.prepare("SELECT * FROM chats"),
+    deleteChat: db.prepare("DELETE FROM chats WHERE jid=?"),
+    upsertSetting: db.prepare(
+      "INSERT OR REPLACE INTO settings(chat_id, key, value, ts) VALUES(?, ?, ?, ?)",
+    ),
+    selectSetting: db.prepare("SELECT value FROM settings WHERE chat_id=? AND key=?"),
+    selectChatSettings: db.prepare("SELECT key, value FROM settings WHERE chat_id=?"),
+  };
+
+  const g = (what, fallback, fn) => guarded("SQLITE", what, fallback, fn);
+
+  // NOTE: unlike the other adapters, these methods are synchronous (better-sqlite3 is sync).
+  return {
+    save: g("Save", undefined, (jid, id, message) => {
+      sql.insertMessage.run(jid, id, Date.now(), compress(message));
+      const { count } = sql.countChatMessages.get(jid);
+      const limit = MAX_MESSAGES_PER_CHAT.sqlite;
+      if (count > limit) {
+        sql.trimChatMessages.run(jid, jid, count - limit); // drop the oldest overflow
+      }
+    }),
+
+    load: g("Load", null, (jid, id) => {
+      const row = sql.selectMessage.get(jid, id);
+      return row ? decompress(row.data) : null;
+    }),
+
+    incrementCount: g("Increment count", undefined, (chatId, userId) => {
+      sql.incrementCount.run(chatId, userId);
+    }),
+
+    getCount: g("Get count", 0, (chatId, userId) => {
+      const row = sql.selectCount.get(chatId, userId);
+      return row ? row.count : 0;
+    }),
+
+    getAllCounts: g("Get all counts", emptyCounts, () => {
+      const rows = sql.selectAllCounts.all();
+      const result = {
+        isPublic: true,
+        messageCount: groupCounts(
+          rows.map((r) => ({ chatId: r.chat_id, userId: r.user_id, count: r.count })),
+        ),
+      };
+      const flag = sql.selectPublicFlag.get();
+      if (flag) result.isPublic = flag.value === "true";
+      return result;
+    }),
+
+    setPublicMode: g("Set public mode", undefined, (value) => {
+      sql.upsertPublicFlag.run(value.toString());
+    }),
+
+    setMetadata: g("Set metadata", undefined, (key, value) => {
+      sql.upsertMetadata.run(key, value.toString());
+    }),
+
+    getMetadata: g("Get metadata", null, (key) => {
+      const row = sql.selectMetadata.get(key);
+      return row ? row.value : null;
+    }),
+
+    saveContact: g("Save contact", undefined, (jid, contact) => {
+      sql.upsertContact.run(...contactValues(jid, contact));
+    }),
+
+    getContact: g("Get contact", null, (jid) => sql.selectContact.get(jid) || null),
+
+    getAllContacts: g("Get all contacts", emptyMap, () => toContactMap(sql.selectAllContacts.all())),
+
+    saveChat: g("Save chat", undefined, (jid, chat) => {
+      sql.upsertChat.run(...chatValues(jid, chat));
+    }),
+
+    getChat: g("Get chat", null, (jid) => sql.selectChat.get(jid) || null),
+
+    getAllChats: g("Get all chats", emptyMap, () =>
+      toChatMap(sql.selectAllChats.all(), "conversation_timestamp", "unread_count"),
+    ),
+
+    deleteChat: g("Delete chat", undefined, (jid) => {
+      sql.deleteChat.run(jid);
+    }),
+
+    saveSetting: g("Save setting", undefined, (chatId, key, value) => {
+      sql.upsertSetting.run(chatId, key, JSON.stringify(value), Date.now());
+    }),
+
+    getSetting: g("Get setting", null, (chatId, key) => {
+      const row = sql.selectSetting.get(chatId, key);
+      return row ? JSON.parse(row.value) : null;
+    }),
+
+    getAllSettings: g("Get all settings", emptyMap, (chatId) => {
+      const settings = {};
+      for (const row of sql.selectChatSettings.all(chatId)) settings[row.key] = JSON.parse(row.value);
+      return settings;
+    }),
+
+    cleanup: g("Cleanup", undefined, () => {
+      const result = sql.deleteOldMessages.run(Date.now() - MESSAGE_RETENTION_MS);
+      if (result.changes > 0) {
+        console.log("[SQLITE] Cleaned up " + result.changes + " old messages");
+      }
+    }),
+
+    close: g("Close", undefined, () => {
+      db.close();
+      console.log("[SQLITE] Database closed");
+    }),
+  };
+}
+
+// ───────────────────────────── backend selection ─────────────────────────────
+
+/** Tried in order; the first one that initialises becomes the active backend. */
+const BACKENDS = [
+  {
+    name: "mongo",
+    url: MONGO_URL,
+    label: "MongoDB",
+    create: createMongoAdapter,
+    banner: () => "MongoDB enabled - Unlimited storage with persistence",
+  },
+  {
+    name: "postgres",
+    url: POSTGRES_URL,
+    label: "PostgreSQL",
+    create: createPostgresAdapter,
+    banner: () => "PostgreSQL enabled - Unlimited storage with persistence",
+  },
+  {
+    name: "mysql",
+    url: MYSQL_URL,
+    label: "MySQL",
+    create: createMysqlAdapter,
+    banner: () => "MySQL enabled - Unlimited storage with persistence",
+  },
+  {
+    name: "sqlite",
+    url: DB_URL,
+    label: "SQLite",
+    create: createSqliteAdapter,
+    banner: () => "SQLite enabled - Max " + MAX_MESSAGES_PER_CHAT.sqlite + " messages per chat with persistence",
+    onFailure: () => log("info", "Falling back to memory + JSON file storage"),
+  },
+];
+
+let backendName = "memory"; // "memory" | "mongo" | "postgres" | "mysql" | "sqlite"
+let backend = null; // the adapter, or null while in memory mode
+
+for (const candidate of BACKENDS) {
+  if (!candidate.url) continue;
+  try {
+    backend = candidate.create();
+    backendName = candidate.name;
+    log("store", candidate.banner());
+    break;
   } catch (err) {
-    value("warning", "SQLite initialization failed: " + err.message);
-    value("info", "Falling back to memory + JSON file storage");
+    backend = null;
+    backendName = "memory";
+    log("warning", candidate.label + " initialization failed: " + err.message);
+    if (candidate.onFailure) candidate.onFailure();
   }
 }
-if (text3 === "memory") {
-  value("store", "Using JSON - Max " + options2.memory + " messages per chat");
+
+if (backendName === "memory") {
+  log("store", "Using JSON - Max " + MAX_MESSAGES_PER_CHAT.memory + " messages per chat");
 }
-const setting = {
-  messages: {},
+
+const isMemory = () => backendName === "memory";
+
+// ───────────────────────────── the store ─────────────────────────────
+
+const store = {
+  messages: {}, // memory mode only: { chatJid: [message, ...] }
   contacts: {},
   chats: {},
-  messageCount: {},
+  messageCount: {}, // memory mode only: { chatJid: { userJid: count } }
   isPublic: true,
   botMode: "public",
-  async readFromFile(filePath = text) {
+
+  /** Loads contacts/chats/bot mode (from the database, or from the JSON file in memory mode). */
+  async readFromFile(filePath = STORE_FILE) {
     try {
-      if (text3 !== "memory") {
-        const getAllContactsResult = await options3[text3].getAllContacts();
-        const getAllChatsResult = await options3[text3].getAllChats();
-        const getBotModeResult = await this.getBotMode();
-        this.contacts = getAllContactsResult;
-        this.chats = getAllChatsResult;
-        this.botMode = getBotModeResult;
+      if (!isMemory()) {
+        const contacts = await backend.getAllContacts();
+        const chats = await backend.getAllChats();
+        const botMode = await this.getBotMode();
+        this.contacts = contacts;
+        this.chats = chats;
+        this.botMode = botMode;
       } else if (fs.existsSync(filePath)) {
-        const parsed = JSON.parse(fs.readFileSync(filePath, "utf-8"));
-        this.contacts = parsed.contacts || {};
-        this.chats = parsed.chats || {};
-        this.botMode = parsed.botMode || "public";
-        this.messages = parsed.messages || {};
+        const saved = JSON.parse(fs.readFileSync(filePath, "utf-8"));
+        this.contacts = saved.contacts || {};
+        this.chats = saved.chats || {};
+        this.botMode = saved.botMode || "public";
+        this.messages = saved.messages || {};
         this.cleanupData();
       }
     } catch (err) {
@@ -1776,206 +1149,173 @@ const setting = {
     }
     await this.loadMessageCounts();
   },
-  async writeToFile(filePath = text) {
+
+  /** Memory mode only: writes contacts/chats/messages to the JSON file. */
+  async writeToFile(filePath = STORE_FILE) {
     try {
-      if (text3 !== "memory") {
-        return;
-      }
-      const options5 = {
+      if (!isMemory()) return;
+      const snapshot = {
         contacts: this.contacts,
         chats: this.chats,
         botMode: this.botMode || "public",
         messages: this.messages,
       };
-      const options52 = options5;
-      fs.writeFileSync(filePath, JSON.stringify(options52, null, 2));
+      fs.writeFileSync(filePath, JSON.stringify(snapshot, null, 2));
     } catch (err) {
       console.warn("[STORE] Failed to write store file:", err.message);
     }
     await this.saveMessageCounts();
   },
+
   async loadMessageCounts() {
-    if (text3 === "memory") {
-      try {
-        if (fs.existsSync(text2)) {
-          const parsed = JSON.parse(fs.readFileSync(text2, "utf-8"));
-          this.messageCount = parsed.messageCount || parsed;
-          this.isPublic = typeof parsed.isPublic === "boolean" ? parsed.isPublic : true;
-        }
-      } catch (err) {
-        console.warn("[STORE] Failed to read message count file:", err.message);
+    if (!isMemory()) return;
+    try {
+      if (fs.existsSync(MESSAGE_COUNT_FILE)) {
+        const saved = JSON.parse(fs.readFileSync(MESSAGE_COUNT_FILE, "utf-8"));
+        this.messageCount = saved.messageCount || saved; // older files were just the counts map
+        this.isPublic = typeof saved.isPublic === "boolean" ? saved.isPublic : true;
       }
+    } catch (err) {
+      console.warn("[STORE] Failed to read message count file:", err.message);
     }
   },
+
   async saveMessageCounts() {
-    if (text3 === "memory") {
-      try {
-        const dirnameResult = path.dirname(text2);
-        if (!fs.existsSync(dirnameResult)) {
-          fs.mkdirSync(dirnameResult, {
-            recursive: true,
-          });
-        }
-        const options5 = {
-          isPublic: this.isPublic,
-          messageCount: this.messageCount,
-        };
-        const options52 = options5;
-        fs.writeFileSync(text2, JSON.stringify(options52, null, 2));
-      } catch (err) {
-        console.warn("[STORE] Failed to write message count file:", err.message);
-      }
+    if (!isMemory()) return;
+    try {
+      const directory = path.dirname(MESSAGE_COUNT_FILE);
+      if (!fs.existsSync(directory)) fs.mkdirSync(directory, { recursive: true });
+      const snapshot = { isPublic: this.isPublic, messageCount: this.messageCount };
+      fs.writeFileSync(MESSAGE_COUNT_FILE, JSON.stringify(snapshot, null, 2));
+    } catch (err) {
+      console.warn("[STORE] Failed to write message count file:", err.message);
     }
   },
+
+  /** Trims every chat to the memory cap and strips message arrays that Baileys put on chats. */
   cleanupData() {
-    if (this.messages && text3 === "memory") {
-      Object.keys(this.messages).forEach((entry) => {
-        if (typeof this.messages[entry] === "object" && !Array.isArray(this.messages[entry])) {
-          const values = Object.values(this.messages[entry]);
-          this.messages[entry] = values.slice(-count);
-        } else if (Array.isArray(this.messages[entry])) {
-          if (this.messages[entry].length > count) {
-            this.messages[entry] = this.messages[entry].slice(-count);
-          }
+    if (this.messages && isMemory()) {
+      for (const chatId of Object.keys(this.messages)) {
+        const entry = this.messages[chatId];
+        if (typeof entry === "object" && !Array.isArray(entry)) {
+          // older files stored { messageId: message }: convert to an array
+          this.messages[chatId] = Object.values(entry).slice(-MEMORY_MESSAGE_CAP);
+        } else if (Array.isArray(entry) && entry.length > MEMORY_MESSAGE_CAP) {
+          this.messages[chatId] = entry.slice(-MEMORY_MESSAGE_CAP);
         }
-      });
+      }
     }
     if (this.chats) {
-      Object.keys(this.chats).forEach((entry) => {
-        if (this.chats[entry].messages) {
-          delete this.chats[entry].messages;
-        }
-      });
+      for (const chatId of Object.keys(this.chats)) {
+        if (this.chats[chatId].messages) delete this.chats[chatId].messages;
+      }
     }
   },
-  bind(arg) {
-    arg.on("messages.upsert", async ({ messages }) => {
-      for (const key of messages) {
-        if (!key.key?.remoteJid) {
-          continue;
-        }
-        const chatId = key.key.remoteJid;
-        const value3 = fn(key);
-        if (text3 === "memory") {
-          this.messages[chatId] = this.messages[chatId] || [];
-          this.messages[chatId].push(value3);
-          if (this.messages[chatId].length > count) {
-            this.messages[chatId] = this.messages[chatId].slice(-count);
-          }
+
+  /** Subscribes to the Baileys socket events the store needs. */
+  bind(sock) {
+    const saveContacts = async (contacts) => {
+      for (const contact of contacts) {
+        if (!contact.id) continue;
+        const entry = {
+          id: contact.id,
+          name: contact.notify || contact.name || contact.verifiedName || "",
+          notify: contact.notify,
+          verifiedName: contact.verifiedName,
+        };
+        if (isMemory()) {
+          this.contacts[contact.id] = entry;
         } else {
           try {
-            await options3[text3].save(chatId, key.key.id, value3);
+            await backend.saveContact(contact.id, entry);
           } catch (err) {
-            console.error("[STORE] Failed to save message " + key.key.id + ":", err.message);
+            console.error("[STORE] Failed to save contact:", err.message);
           }
         }
       }
-    });
-    arg.on("contacts.update", async (eventHandler) => {
-      for (const value3 of eventHandler) {
-        if (value3.id) {
-          const options5 = {
-            id: value3.id,
-            name: value3.notify || value3.name || value3.verifiedName || "",
-            notify: value3.notify,
-            verifiedName: value3.verifiedName,
-          };
-          const options52 = options5;
-          if (text3 === "memory") {
-            this.contacts[value3.id] = options52;
-          } else {
-            try {
-              await options3[text3].saveContact(value3.id, options52);
-            } catch (err) {
-              console.error("[STORE] Failed to save contact:", err.message);
-            }
+    };
+
+    sock.on("messages.upsert", async ({ messages }) => {
+      for (const msg of messages) {
+        if (!msg.key?.remoteJid) continue;
+        const chatId = msg.key.remoteJid;
+        const slim = slimMessage(msg);
+        if (isMemory()) {
+          this.messages[chatId] = this.messages[chatId] || [];
+          this.messages[chatId].push(slim);
+          if (this.messages[chatId].length > MEMORY_MESSAGE_CAP) {
+            this.messages[chatId] = this.messages[chatId].slice(-MEMORY_MESSAGE_CAP);
           }
-        }
-      }
-    });
-    arg.on("contacts.set", async (eventHandler) => {
-      for (const value3 of eventHandler) {
-        if (value3.id) {
-          const options5 = {
-            id: value3.id,
-            name: value3.notify || value3.name || value3.verifiedName || "",
-            notify: value3.notify,
-            verifiedName: value3.verifiedName,
-          };
-          const options52 = options5;
-          if (text3 === "memory") {
-            this.contacts[value3.id] = options52;
-          } else {
-            try {
-              await options3[text3].saveContact(value3.id, options52);
-            } catch (err) {
-              console.error("[STORE] Failed to save contact:", err.message);
-            }
-          }
-        }
-      }
-    });
-    arg.on("chats.set", async (eventHandler) => {
-      for (const value3 of eventHandler) {
-        if (value3.id) {
-          const options5 = {
-            id: value3.id,
-            name: value3.name || value3.subject || "",
-            conversationTimestamp: value3.conversationTimestamp,
-            unreadCount: value3.unreadCount || 0,
-          };
-          const options52 = options5;
-          if (text3 === "memory") {
-            this.chats[value3.id] = options52;
-          } else {
-            try {
-              await options3[text3].saveChat(value3.id, options52);
-            } catch (err) {
-              console.error("[STORE] Failed to save chat:", err.message);
-            }
-          }
-        }
-      }
-    });
-    arg.on("chats.update", async (eventHandler) => {
-      for (const value3 of eventHandler) {
-        if (value3.id) {
-          if (text3 === "memory") {
-            const options5 = this.chats[value3.id] || {};
-            this.chats[value3.id] = {
-              id: value3.id,
-              name: value3.name || value3.subject || options5.name || "",
-              conversationTimestamp: value3.conversationTimestamp || options5.conversationTimestamp,
-              unreadCount:
-                value3.unreadCount !== undefined ? value3.unreadCount : options5.unreadCount,
-            };
-          } else {
-            try {
-              const options5 = (await options3[text3].getChat(value3.id)) || {};
-              const options6 = {
-                id: value3.id,
-                name: value3.name || value3.subject || options5.name || "",
-                conversationTimestamp:
-                  value3.conversationTimestamp || options5.conversation_timestamp,
-                unreadCount:
-                  value3.unreadCount !== undefined ? value3.unreadCount : options5.unread_count,
-              };
-              await options3[text3].saveChat(value3.id, options6);
-            } catch (err) {
-              console.error("[STORE] Failed to update chat:", err.message);
-            }
-          }
-        }
-      }
-    });
-    arg.on("chats.delete", async (eventHandler) => {
-      for (const value3 of eventHandler) {
-        if (text3 === "memory") {
-          delete this.chats[value3];
-          delete this.messages[value3];
         } else {
           try {
-            await options3[text3].deleteChat(value3);
+            await backend.save(chatId, msg.key.id, slim);
+          } catch (err) {
+            console.error("[STORE] Failed to save message " + msg.key.id + ":", err.message);
+          }
+        }
+      }
+    });
+
+    sock.on("contacts.update", saveContacts);
+    sock.on("contacts.set", saveContacts);
+
+    sock.on("chats.set", async (chats) => {
+      for (const chat of chats) {
+        if (!chat.id) continue;
+        const entry = {
+          id: chat.id,
+          name: chat.name || chat.subject || "",
+          conversationTimestamp: chat.conversationTimestamp,
+          unreadCount: chat.unreadCount || 0,
+        };
+        if (isMemory()) {
+          this.chats[chat.id] = entry;
+        } else {
+          try {
+            await backend.saveChat(chat.id, entry);
+          } catch (err) {
+            console.error("[STORE] Failed to save chat:", err.message);
+          }
+        }
+      }
+    });
+
+    sock.on("chats.update", async (updates) => {
+      for (const update of updates) {
+        if (!update.id) continue;
+        if (isMemory()) {
+          const existing = this.chats[update.id] || {};
+          this.chats[update.id] = {
+            id: update.id,
+            name: update.name || update.subject || existing.name || "",
+            conversationTimestamp: update.conversationTimestamp || existing.conversationTimestamp,
+            unreadCount: update.unreadCount !== undefined ? update.unreadCount : existing.unreadCount,
+          };
+        } else {
+          try {
+            // database rows use snake_case column names
+            const existing = (await backend.getChat(update.id)) || {};
+            await backend.saveChat(update.id, {
+              id: update.id,
+              name: update.name || update.subject || existing.name || "",
+              conversationTimestamp: update.conversationTimestamp || existing.conversation_timestamp,
+              unreadCount: update.unreadCount !== undefined ? update.unreadCount : existing.unread_count,
+            });
+          } catch (err) {
+            console.error("[STORE] Failed to update chat:", err.message);
+          }
+        }
+      }
+    });
+
+    sock.on("chats.delete", async (chatIds) => {
+      for (const chatId of chatIds) {
+        if (isMemory()) {
+          delete this.chats[chatId];
+          delete this.messages[chatId];
+        } else {
+          try {
+            await backend.deleteChat(chatId);
           } catch (err) {
             console.error("[STORE] Failed to delete chat:", err.message);
           }
@@ -1983,314 +1323,272 @@ const setting = {
       }
     });
   },
-  async loadMessage(arg, arg2) {
-    if (text3 === "memory") {
-      const value3 = this.messages[arg]?.find((msg) => msg.key.id === arg2) || null;
-      return value3;
-    } else {
-      try {
-        return await options3[text3].load(arg, arg2);
-      } catch (err) {
-        console.error("[STORE] Failed to load message " + arg2 + ":", err.message);
-        return null;
-      }
+
+  async loadMessage(chatId, messageId) {
+    if (isMemory()) {
+      return this.messages[chatId]?.find((msg) => msg.key.id === messageId) || null;
+    }
+    try {
+      return await backend.load(chatId, messageId);
+    } catch (err) {
+      console.error("[STORE] Failed to load message " + messageId + ":", err.message);
+      return null;
     }
   },
-  async saveSetting(data, arg2, arg3) {
-    if (text3 === "memory") {
-      const text4 = "./data";
-      if (!fs.existsSync(text4)) {
-        fs.mkdirSync(text4, {
-          recursive: true,
-        });
-      }
-      const dirPath = path.join(text4, arg2 + ".json");
+
+  // In memory mode settings live in ./data/<key>.json (the chatId is not part of the file name).
+
+  async saveSetting(chatId, key, value) {
+    if (isMemory()) {
+      if (!fs.existsSync(SETTINGS_DIR)) fs.mkdirSync(SETTINGS_DIR, { recursive: true });
+      const file = path.join(SETTINGS_DIR, key + ".json");
       try {
-        fs.writeFileSync(dirPath, JSON.stringify(arg3, null, 2));
+        fs.writeFileSync(file, JSON.stringify(value, null, 2));
       } catch (err) {
-        console.error("[STORE] Failed to save setting " + arg2 + ":", err.message);
+        console.error("[STORE] Failed to save setting " + key + ":", err.message);
       }
     } else {
       try {
-        await options3[text3].saveSetting(data, arg2, arg3);
+        await backend.saveSetting(chatId, key, value);
       } catch (err) {
-        console.error("[STORE] Failed to save setting " + arg2 + ":", err.message);
+        console.error("[STORE] Failed to save setting " + key + ":", err.message);
       }
     }
   },
-  async getSetting(arg, arg2) {
-    if (text3 === "memory") {
-      const text4 = "./data";
-      const dirPath = path.join(text4, arg2 + ".json");
+
+  async getSetting(chatId, key) {
+    if (isMemory()) {
+      const file = path.join(SETTINGS_DIR, key + ".json");
       try {
-        if (fs.existsSync(dirPath)) {
-          const parsed = JSON.parse(fs.readFileSync(dirPath, "utf-8"));
-          if (parsed.enabled !== undefined) {
-            return parsed;
-          }
-          if (parsed[arg] !== undefined) {
-            return parsed[arg];
-          }
-          if (
-            typeof parsed === "object" &&
-            parsed !== null &&
-            !Array.isArray(parsed) &&
-            Object.keys(parsed).length > 0
-          ) {
-            return parsed;
-          }
-          return null;
+        if (!fs.existsSync(file)) return null;
+        const saved = JSON.parse(fs.readFileSync(file, "utf-8"));
+        if (saved.enabled !== undefined) return saved; // a plain { enabled, ... } setting
+        if (saved[chatId] !== undefined) return saved[chatId]; // per-chat settings file
+        if (typeof saved === "object" && saved !== null && !Array.isArray(saved) && Object.keys(saved).length > 0) {
+          return saved;
         }
         return null;
       } catch (err) {
-        console.error("[STORE] Failed to get setting " + arg2 + ":", err.message);
-        return null;
-      }
-    } else {
-      try {
-        return await options3[text3].getSetting(arg, arg2);
-      } catch (err) {
-        console.error("[STORE] Failed to get setting " + arg2 + ":", err.message);
+        console.error("[STORE] Failed to get setting " + key + ":", err.message);
         return null;
       }
     }
+    try {
+      return await backend.getSetting(chatId, key);
+    } catch (err) {
+      console.error("[STORE] Failed to get setting " + key + ":", err.message);
+      return null;
+    }
   },
-  async getAllSettings(arg) {
-    if (text3 === "memory") {
-      const text4 = "./data";
-      const options5 = {};
+
+  async getAllSettings(chatId) {
+    if (isMemory()) {
+      const settings = {};
       try {
-        if (fs.existsSync(text4)) {
-          const filtered = fs.readdirSync(text4).filter((senderId) => senderId.endsWith(".json"));
-          for (const value3 of filtered) {
-            const baseName = path.basename(value3, ".json");
-            if (baseName === "messageCount" || baseName === "owner") {
-              continue;
-            }
-            const dirPath = path.join(text4, value3);
-            const parsed = JSON.parse(fs.readFileSync(dirPath, "utf-8"));
-            if (parsed[arg]) {
-              options5[baseName] = parsed[arg];
-            }
+        if (fs.existsSync(SETTINGS_DIR)) {
+          const files = fs.readdirSync(SETTINGS_DIR).filter((name) => name.endsWith(".json"));
+          for (const fileName of files) {
+            const key = path.basename(fileName, ".json");
+            if (key === "messageCount" || key === "owner") continue;
+            const saved = JSON.parse(fs.readFileSync(path.join(SETTINGS_DIR, fileName), "utf-8"));
+            if (saved[chatId]) settings[key] = saved[chatId];
           }
         }
-        return options5;
-      } catch (err) {
-        console.error("[STORE] Failed to get all settings:", err.message);
-        return {};
-      }
-    } else {
-      try {
-        return await options3[text3].getAllSettings(arg);
+        return settings;
       } catch (err) {
         console.error("[STORE] Failed to get all settings:", err.message);
         return {};
       }
     }
-  },
-  async setBotMode(search) {
-    const items = ["public", "private", "groups", "inbox", "self"];
-    if (!items.includes(search)) {
-      console.warn("[STORE] Invalid mode: " + search + ", defaulting to public");
-      search = "public";
+    try {
+      return await backend.getAllSettings(chatId);
+    } catch (err) {
+      console.error("[STORE] Failed to get all settings:", err.message);
+      return {};
     }
-    if (text3 === "memory") {
-      this.botMode = search;
+  },
+
+  async setBotMode(mode) {
+    if (!BOT_MODES.includes(mode)) {
+      console.warn("[STORE] Invalid mode: " + mode + ", defaulting to public");
+      mode = "public";
+    }
+    if (isMemory()) {
+      this.botMode = mode;
     } else {
       try {
-        await options3[text3].setMetadata("botMode", search);
+        await backend.setMetadata("botMode", mode);
       } catch (err) {
         console.error("[STORE] Failed to set bot mode:", err.message);
       }
     }
   },
+
   async getBotMode() {
-    if (text3 === "memory") {
-      return this.botMode || "public";
+    if (isMemory()) return this.botMode || "public";
+    try {
+      return (await backend.getMetadata("botMode")) || "public";
+    } catch (err) {
+      console.error("[STORE] Failed to get bot mode:", err.message);
+      return "public";
+    }
+  },
+
+  async incrementMessageCount(chatId, userId) {
+    if (isMemory()) {
+      if (!this.messageCount[chatId]) this.messageCount[chatId] = {};
+      if (!this.messageCount[chatId][userId]) this.messageCount[chatId][userId] = 0;
+      this.messageCount[chatId][userId]++;
     } else {
       try {
-        const getMetadata = await options3[text3].getMetadata("botMode");
-        return getMetadata || "public";
+        await backend.incrementCount(chatId, userId);
       } catch (err) {
-        console.error("[STORE] Failed to get bot mode:", err.message);
-        return "public";
+        console.error("[STORE] Failed to increment count for " + userId + ":", err.message);
       }
     }
   },
-  async incrementMessageCount(arg, arg2, arg3) {
-    if (text3 === "memory") {
-      if (!this.messageCount[arg]) {
-        this.messageCount[arg] = {};
-      }
-      if (!this.messageCount[arg][arg2]) {
-        this.messageCount[arg][arg2] = 0;
-      }
-      this.messageCount[arg][arg2]++;
-    } else {
-      try {
-        await options3[text3].incrementCount(arg, arg2);
-      } catch (err) {
-        console.error("[STORE] Failed to increment count for " + arg2 + ":", err.message);
-      }
+
+  async getMessageCount(chatId, userId) {
+    if (isMemory()) return this.messageCount[chatId]?.[userId] || 0;
+    try {
+      return await backend.getCount(chatId, userId);
+    } catch (err) {
+      console.error("[STORE] Failed to get count for " + userId + ":", err.message);
+      return 0;
     }
   },
-  async getMessageCount(arg, arg2) {
-    if (text3 === "memory") {
-      return this.messageCount[arg]?.[arg2] || 0;
-    } else {
-      try {
-        return await options3[text3].getCount(arg, arg2);
-      } catch (err) {
-        console.error("[STORE] Failed to get count for " + arg2 + ":", err.message);
-        return 0;
-      }
-    }
-  },
+
   async getAllMessageCounts() {
-    if (text3 === "memory") {
-      const options5 = {
-        isPublic: this.isPublic,
-        messageCount: this.messageCount,
-      };
-      return options5;
-    } else {
-      try {
-        return await options3[text3].getAllCounts();
-      } catch (err) {
-        console.error("[STORE] Failed to get all counts:", err.message);
-        return {
-          isPublic: true,
-          messageCount: {},
-        };
-      }
+    if (isMemory()) return { isPublic: this.isPublic, messageCount: this.messageCount };
+    try {
+      return await backend.getAllCounts();
+    } catch (err) {
+      console.error("[STORE] Failed to get all counts:", err.message);
+      return { isPublic: true, messageCount: {} };
     }
   },
-  async setPublicMode(arg) {
-    if (text3 === "memory") {
-      this.isPublic = arg;
+
+  async setPublicMode(isPublic) {
+    if (isMemory()) {
+      this.isPublic = isPublic;
     } else {
       try {
-        await options3[text3].setPublicMode(arg);
+        await backend.setPublicMode(isPublic);
       } catch (err) {
         console.error("[STORE] Failed to set public mode:", err.message);
       }
     }
   },
+
   async getPublicMode() {
-    if (text3 === "memory") {
-      return this.isPublic;
-    } else {
-      try {
-        const getAllCountsResult = await options3[text3].getAllCounts();
-        return getAllCountsResult.isPublic;
-      } catch (err) {
-        console.error("[STORE] Failed to get public mode:", err.message);
-        return true;
-      }
+    if (isMemory()) return this.isPublic;
+    try {
+      return (await backend.getAllCounts()).isPublic;
+    } catch (err) {
+      console.error("[STORE] Failed to get public mode:", err.message);
+      return true;
     }
   },
+
   getStats() {
-    let count4 = 0;
-    const length = Object.keys(this.contacts).length;
-    const length2 = Object.keys(this.chats).length;
-    let count5 = 0;
-    if (text3 === "memory") {
-      Object.values(this.messages).forEach((entry) => {
-        if (Array.isArray(entry)) {
-          count4 += entry.length;
-        }
-      });
-      Object.values(this.messageCount).forEach((entry) => {
-        if (typeof entry === "object") {
-          count5 += Object.keys(entry).length;
-        }
-      });
+    let messageTotal = 0;
+    let messageCountTotal = 0;
+    if (isMemory()) {
+      for (const chatMessages of Object.values(this.messages)) {
+        if (Array.isArray(chatMessages)) messageTotal += chatMessages.length;
+      }
+      for (const perUser of Object.values(this.messageCount)) {
+        if (typeof perUser === "object") messageCountTotal += Object.keys(perUser).length;
+      }
     }
+    const maxPerChat = MAX_MESSAGES_PER_CHAT[backendName];
     return {
-      backend: text3,
-      messages: text3 === "memory" ? count4 : "stored in database",
-      contacts: length,
-      chats: length2,
-      messageCounts: text3 === "memory" ? count5 : "stored in database",
-      maxMessagesPerChat: memory === Infinity ? "unlimited" : memory,
+      backend: backendName,
+      messages: isMemory() ? messageTotal : "stored in database",
+      contacts: Object.keys(this.contacts).length,
+      chats: Object.keys(this.chats).length,
+      messageCounts: isMemory() ? messageCountTotal : "stored in database",
+      // NOTE: in memory mode this reports the default (20), not the configured maxStoreMessages
+      maxMessagesPerChat: maxPerChat === Infinity ? "unlimited" : maxPerChat,
       isPublic: this.isPublic,
       botMode: this.botMode,
     };
   },
 };
-if (text3 !== "memory") {
-  setTimeout(() => {
-    if (options3[text3].cleanup) {
-      Promise.resolve(options3[text3].cleanup()).catch((arg) =>
-        console.error("[STORE] Initial cleanup error:", arg),
-      );
+
+// ───────────────────────────── background jobs ─────────────────────────────
+
+let dbCleanupTimer = null;
+
+if (!isMemory()) {
+  const runCleanup = (label) => {
+    if (backend.cleanup) {
+      Promise.resolve(backend.cleanup()).catch((err) => console.error("[STORE] " + label + " cleanup error:", err));
     }
-  }, 300000);
-  value2 = setInterval(() => {
-    if (options3[text3].cleanup) {
-      Promise.resolve(options3[text3].cleanup()).catch((arg) =>
-        console.error("[STORE] Periodic cleanup error:", arg),
-      );
-    }
-  }, count3);
-}
-if (text3 === "memory") {
+  };
+  setTimeout(() => runCleanup("Initial"), DB_FIRST_CLEANUP_DELAY_MS);
+  dbCleanupTimer = setInterval(() => runCleanup("Periodic"), DB_CLEANUP_INTERVAL_MS);
+} else {
   setInterval(() => {
-    setting.writeToFile();
-  }, 300000);
+    store.writeToFile();
+  }, MEMORY_SAVE_INTERVAL_MS);
 }
+
+// Baileys sometimes attaches whole message lists to chats: drop them to keep memory small
 setInterval(() => {
-  if (setting.chats) {
-    let count4 = 0;
-    Object.keys(setting.chats).forEach((entry) => {
-      if (setting.chats[entry].messages) {
-        delete setting.chats[entry].messages;
-        count4++;
-      }
-    });
-    if (count4 > 0) {
-      console.log("[STORE] Cleaned messages from " + count4 + " chats");
+  if (!store.chats) return;
+  let stripped = 0;
+  for (const chatId of Object.keys(store.chats)) {
+    if (store.chats[chatId].messages) {
+      delete store.chats[chatId].messages;
+      stripped++;
     }
   }
-}, 60000);
-const callback3 = async (arg) => {
-  console.log("[STORE] Received " + arg + ", shutting down gracefully...");
-  if (value2) {
-    clearInterval(value2);
-    value2 = null;
+  if (stripped > 0) console.log("[STORE] Cleaned messages from " + stripped + " chats");
+}, CHAT_MESSAGES_STRIP_INTERVAL_MS);
+
+// ───────────────────────────── shutdown handling ─────────────────────────────
+
+async function shutdown(signal) {
+  console.log("[STORE] Received " + signal + ", shutting down gracefully...");
+  if (dbCleanupTimer) {
+    clearInterval(dbCleanupTimer);
+    dbCleanupTimer = null;
   }
-  if (text3 === "memory") {
-    setting.writeToFile();
-  }
-  if (text3 !== "memory" && options3[text3].close) {
+  if (isMemory()) {
+    store.writeToFile();
+  } else if (backend.close) {
     try {
-      await options3[text3].close();
+      await backend.close();
     } catch (err) {
       console.error("[STORE] Error during shutdown:", err.message);
     }
   }
   console.log("[STORE] Shutdown complete");
-};
+}
+
 process.on("SIGINT", async () => {
-  await callback3("SIGINT");
+  await shutdown("SIGINT");
   process.exit(0);
 });
+
 process.on("SIGTERM", async () => {
-  await callback3("SIGTERM");
+  await shutdown("SIGTERM");
   process.exit(0);
 });
+
 process.on("beforeExit", async () => {
-  if (text3 === "memory") {
-    setting.writeToFile();
-  }
+  if (isMemory()) store.writeToFile();
 });
-process.on("uncaughtException", (eventHandler) => {
-  console.error("[STORE] Uncaught exception:", eventHandler);
-  if (text3 === "memory") {
-    setting.writeToFile();
-  }
+
+// NOTE: this keeps the process alive after an uncaught exception (it only logs and saves)
+process.on("uncaughtException", (error) => {
+  console.error("[STORE] Uncaught exception:", error);
+  if (isMemory()) store.writeToFile();
 });
-process.on("unhandledRejection", (eventHandler, eventHandler2) => {
-  console.error("[STORE] Unhandled rejection at:", eventHandler2, "reason:", eventHandler);
+
+process.on("unhandledRejection", (reason, promise) => {
+  console.error("[STORE] Unhandled rejection at:", promise, "reason:", reason);
 });
-module.exports = setting;
+
+module.exports = store;
