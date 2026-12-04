@@ -4,10 +4,16 @@
 // Protocol (see sessionServer.js):
 //   handle : "JUNE-X~" + 4–20 letters/digits   (default body length 6)
 //   fetch  : GET <server>/session/<handle>   Accept: text/plain
-//   body   : "<prefix>~<base64(gzip(creds.json)))>"
+//   body   : "<prefix>~<base64(gzip(BUNDLE)))>"
+//   BUNDLE : { v: 2, files: { "creds.json": {...},
+//              "app-state-sync-key-*.json": {...},
+//              "app-state-sync-version-*.json": {...},
+//              "device-list-*.json": {...},
+//              "identity-key-*.json": {...} } }
 //
-// The old JSON format ({ success, session }) is still understood, so the bot
-// keeps working against servers that answer that way.
+// The bundle is unpacked into session/ so useMultiFileAuthState restores a
+// COMPLETE session (app-state, device-list, identity-key — not just creds).
+// No plain-creds fallback: the payload must be a v2 multi-file bundle.
 
 const path = require("path");
 const fs = require("fs");
@@ -115,15 +121,30 @@ async function fetchSessionCredentials(handle) {
   return decodeSessionPayload(bodyText);
 }
 
-/** Writes session/creds.json and returns the credentials object */
-async function saveSessionCredentials(creds) {
+/**
+ * Writes every bundled auth-state file into session/ and returns the creds path.
+ * The bundle is { v: 2, files: { "creds.json": {...}, "app-state-sync-key-*.json": {...},
+ * "app-state-sync-version-*.json": {...}, "device-list-*.json": {...},
+ * "identity-key-*.json": {...} } }. Every entry is written so useMultiFileAuthState
+ * restores a complete session (app-state, device-list, identity — not just creds).
+ */
+async function saveSessionBundle(bundle) {
   const sessionDir = path.join(process.cwd(), "session");
   if (!fs.existsSync(sessionDir)) {
     fs.mkdirSync(sessionDir, { recursive: true });
   }
-  const credsPath = path.join(sessionDir, "creds.json");
-  fs.writeFileSync(credsPath, JSON.stringify(creds, null, 2), "utf8");
-  return credsPath;
+  if (!bundle || typeof bundle.files !== "object" || !bundle.files["creds.json"]) {
+    throw new Error(
+      "Session is not a multi-file bundle (v2) — it must contain creds.json + " +
+        "app-state-sync-key/version + device-list + identity-key. Re-pair to get the new format.",
+    );
+  }
+  for (const [name, content] of Object.entries(bundle.files)) {
+    const filePath = path.join(sessionDir, name);
+    const data = typeof content === "string" ? content : JSON.stringify(content, null, 2);
+    fs.writeFileSync(filePath, data, "utf8");
+  }
+  return path.join(sessionDir, "creds.json");
 }
 
 /**
@@ -132,13 +153,13 @@ async function saveSessionCredentials(creds) {
  */
 module.exports = async function session(sessionId) {
   const { handle } = parseSessionHandle(sessionId);
-  console.log(`[ 🔄 ] Downloading session credentials (${handle}) from ${SERVER_URL}`);
+  console.log(`[ 🔄 ] Downloading session (${handle}) from ${SERVER_URL}`);
   try {
-    const creds = await fetchSessionCredentials(handle);
-    const credsPath = await saveSessionCredentials(creds);
-    console.log("[ ✅ ] Credentials loaded and saved successfully");
-    console.log(`[ 📁 ] Saved to ${credsPath}`);
-    return creds;
+    const bundle = await fetchSessionCredentials(handle);
+    const sessionDir = await saveSessionBundle(bundle);
+    console.log("[ ✅ ] Session loaded and saved successfully");
+    console.log(`[ 📁 ] Saved to ${sessionDir}`);
+    return bundle;
   } catch (err) {
     console.error("❌ Error loading session:", err.message);
     throw err;
