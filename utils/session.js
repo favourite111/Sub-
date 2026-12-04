@@ -1,10 +1,13 @@
 // Powered by Mr Frank
-// Session downloader — JUNE-X~ handles from the session server.
+// Session loader — accepts EITHER a full raw bundle string OR a short handle.
 //
-// Protocol (see sessionServer.js):
-//   handle : "JUNE-X~" + 4–20 letters/digits   (default body length 6)
-//   fetch  : GET <server>/session/<handle>   Accept: text/plain
-//   body   : "<prefix>~<base64(gzip(BUNDLE)))>"
+//   raw    : "<prefix>~<base64(gzip(BUNDLE))>"  — pasted directly, decoded locally
+//   handle : "<prefix>~<4–20 letters/digits>"   — fetched from the session server
+//            via GET <server>/session/<handle>   Accept: text/plain
+//
+// The prefix is whatever the server used (e.g. "Gifted~", "JUNE-X~"); any prefix
+// is accepted, so a handle from any deployment works as-is.
+//
 //   BUNDLE : { v: 2, files: { "creds.json": {...},
 //              "app-state-sync-key-*.json": {...},
 //              "app-state-sync-version-*.json": {...},
@@ -20,32 +23,28 @@ const fs = require("fs");
 const zlib = require("zlib");
 
 
-const DEFAULT_SESSION_SERVER_URL = "https://burning-lorena-eminentbo-ede53cc1.koyeb.app";
+const DEFAULT_SESSION_SERVER_URL = "https://pair-th8q.onrender.com";
 const SERVER_URL = (process.env.SESSION_SERVER_URL || DEFAULT_SESSION_SERVER_URL).replace(/\/+$/, "");
 const REQUEST_TIMEOUT_MS = Number(process.env.SESSION_TIMEOUT_MS) || 20000;
 
-const HANDLE_PREFIX = /^june-x~/i;
 const HANDLE_BODY = /^[A-Za-z0-9]{4,20}$/;
 const TERMINAL_STATUSES = new Set([401, 403, 404, 410]);
 
-/** "june-x~abc123" -> { handle: "JUNE-X~abc123", body: "abc123" } */
+/** "<prefix>~abc123" -> { handle: "<prefix>~abc123", body: "abc123" } */
 function parseSessionHandle(raw) {
   const input = String(raw || "").trim();
   if (!input) {
     throw new Error("No session ID given. Set SESSION_ID in .env or config.js.");
   }
-  if (!HANDLE_PREFIX.test(input)) {
-    throw new Error(
-      'Invalid session ID. It must look like "JUNE-X~abc123" (prefix "JUNE-X~" + 4-20 letters/digits).',
-    );
-  }
-  const body = input.slice(7);
+  const tilde = input.indexOf("~");
+  const prefix = tilde >= 0 ? input.slice(0, tilde + 1) : "JUNE-X~";
+  const body = tilde >= 0 ? input.slice(tilde + 1) : input;
   if (!HANDLE_BODY.test(body)) {
     throw new Error(
-      `Invalid session ID body "${body}". Expected 4-20 letters or digits after "JUNE-X~".`,
+      `Invalid session ID body "${body}". Expected 4-20 letters or digits after the prefix.`,
     );
   }
-  return { handle: "JUNE-X~" + body, body };
+  return { handle: prefix + body, body };
 }
 
 /** base64 -> gunzip -> JSON, or a plain JSON body */
@@ -152,10 +151,28 @@ async function saveSessionBundle(bundle) {
  * Called from index.js as: await session(config.sessionId)
  */
 module.exports = async function session(sessionId) {
-  const { handle } = parseSessionHandle(sessionId);
-  console.log(`[ 🔄 ] Downloading session (${handle}) from ${SERVER_URL}`);
+  const input = String(sessionId || "").trim();
+  if (!input) {
+    throw new Error("No session ID given. Set SESSION_ID in .env or config.js.");
+  }
   try {
-    const bundle = await fetchSessionCredentials(handle);
+    // A raw session bundle ("PREFIX~<long base64(gzip(BUNDLE))>") is decoded
+    // directly — no server round-trip. A short handle ("PREFIX~<4-20 alnum>")
+    // is fetched from the session server. Base64 bundles are far longer than
+    // any handle body, so length cleanly separates the two.
+    const tilde = input.indexOf("~");
+    const body = tilde >= 0 ? input.slice(tilde + 1) : input;
+
+    let bundle;
+    if (body.length > 40) {
+      console.log("[ 🔄 ] Decoding session bundle from SESSION_ID");
+      bundle = decodeSessionPayload(input);
+    } else {
+      const { handle } = parseSessionHandle(input);
+      console.log(`[ 🔄 ] Downloading session (${handle}) from ${SERVER_URL}`);
+      bundle = await fetchSessionCredentials(handle);
+    }
+
     const sessionDir = await saveSessionBundle(bundle);
     console.log("[ ✅ ] Session loaded and saved successfully");
     console.log(`[ 📁 ] Saved to ${sessionDir}`);
