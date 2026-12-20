@@ -45,7 +45,6 @@ async function printMessage(msg, sock) {
     if (!msg?.key) {
       return;
     }
-    const msg = msg;
     const chatId = msg.key.remoteJid;
     const remoteJid = msg.key.participant || msg.key.remoteJid;
     const isGroup = chatId.endsWith("@g.us");
@@ -205,24 +204,24 @@ async function printMessage(msg, sock) {
     }
     if (preview) {
       const count2 = 100;
-      const preview = preview.length > count2 ? preview.substring(0, count2) + "..." : preview;
+      const displayPreview = preview.length > count2 ? preview.substring(0, count2) + "..." : preview;
       const includes =
-        preview.includes("SubZero MD") ||
-        preview.includes("Pinging...") ||
-        preview.includes("*🤖") ||
-        (fromMe && preview.includes("*"));
+        displayPreview.includes("SubZero MD") ||
+        displayPreview.includes("Pinging...") ||
+        displayPreview.includes("*🤖") ||
+        (fromMe && displayPreview.includes("*"));
       console.log(
         chalk.hex("#00D9FF").bold("│") +
           " " +
           chalk.hex("#FFD700").bold("💭 MSG") +
           " " +
           (isCommand
-            ? chalk.greenBright.bold(preview)
+            ? chalk.greenBright.bold(displayPreview)
             : includes
-              ? chalk.cyan.bold(preview)
+              ? chalk.cyan.bold(displayPreview)
               : fromMe
-                ? chalk.blueBright.bold(preview)
-                : chalk.white.bold(preview)),
+                ? chalk.blueBright.bold(displayPreview)
+                : chalk.white.bold(displayPreview)),
       );
     }
     console.log(chalk.hex("#00D9FF").bold("╰─────────────────────────────────"));
